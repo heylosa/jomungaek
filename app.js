@@ -146,7 +146,7 @@ function sanitize(r) {
     return {
       id, t: 'g',
       name: str(r.name, 40), amount, side,
-      relation: str(r.relation, 60), memo: str(r.memo, 200), by: str(r.by, 20),
+      relation: str([str(r.relation, 100), str(r.memo, 100)].filter(Boolean).join(' / '), 160), memo: '', by: str(r.by, 20),
       kind: KIND_LABEL[r.kind] ? r.kind : 'both',
       deleted: r.deleted === true, createdAt, updatedAt,
     };
@@ -291,9 +291,9 @@ function activeSides() {
     .sort((a, b) => a.createdAt - b.createdAt || (a.id < b.id ? -1 : 1));
 }
 function sideLabel(id) {
-  if (!id) return '미지정';
+  if (!id) return '모름';
   const s = state.sides.get(id);
-  return s && s.label ? s.label : '미지정';
+  return s && s.label ? s.label : '모름';
 }
 function liveGuests() {
   return [...state.guests.values()].filter((g) => !g.deleted && g.name);
@@ -325,7 +325,7 @@ function renderAll() {
 }
 
 // ---------- 입력 탭 ----------
-const AMOUNTS = [30000, 50000, 70000, 100000, 150000, 200000, 300000, 500000, 1000000];
+const AMOUNTS = [50000, 100000, 150000, 200000, 300000, 500000, 1000000];
 
 function renderKindChips() {
   const box = $('kind-chips');
@@ -348,7 +348,7 @@ function renderAmountChips() {
   const cur = parseAmount($('f-amount').value);
   if (!box.childElementCount) {
     for (const a of AMOUNTS) {
-      const b = el('button', 'chip', a === 0 ? '봉투 없음' : shortWon(a));
+      const b = el('button', 'chip', (a / 10000) + '만');
       b.type = 'button';
       b.dataset.amount = String(a);
       b.onclick = () => {
@@ -374,7 +374,8 @@ function updateAmountPreview() {
 function markSideChips() {
   for (const b of $('side-chips').querySelectorAll('button[data-side]')) b.classList.toggle('on', b.dataset.side === state.side);
   // 지금 누구 손님으로 들어가는지 버튼에 항상 보이게 한다.
-  $('btn-save').textContent = '등록 → ' + sideLabel(state.side);
+  $('side-current').textContent = sideLabel(state.side);
+  $('btn-save').textContent = state.side ? '등록 → ' + sideLabel(state.side) : '등록';
 }
 
 function renderSideChips() {
@@ -396,6 +397,9 @@ function renderSideChips() {
     };
     return b;
   };
+  const head = el('div', 'chip-group');
+  head.append(mk('', '모름'));
+  box.append(head);
   // 자녀 / 며느리 / 친손 / 기타 묶음으로 보여준다.
   const groups = new Map();
   for (const s of sides) {
@@ -412,7 +416,6 @@ function renderSideChips() {
   }
   const tail = el('div', 'chip-group');
   if (groups.size > 1) tail.append(el('span', 'chip-group-label', ''));
-  tail.append(mk('', '미지정'));
   box.append(tail);
   const add = el('button', 'chip add', '+ 추가');
   add.type = 'button';
@@ -509,7 +512,7 @@ function submitEntry(e) {
   const now = Date.now();
   const r = commit({
     id: 'g' + randomId(), t: 'g', name, amount: state.kind === 'book' ? 0 : amount, side: state.side, kind: state.kind,
-    relation: str($('f-relation').value, 60), memo: str($('f-memo').value, 200),
+    relation: str($('f-relation').value, 160), memo: '',
     by: getNick() || '익명', deleted: false, createdAt: now,
   });
   if (!r) return;
@@ -518,12 +521,15 @@ function submitEntry(e) {
   state.kind = 'both';
   renderKindChips();
   $('f-relation').value = '';
-  $('f-memo').value = '';
+  state.side = '';
+  markSideChips();
+  $('side-more').open = false;
   updateAmountPreview();
   renderAmountChips();
   checkDup();
   $('f-name').focus();
-  toast(`${r.name} ${shortWon(r.amount)} → ${sideLabel(r.side)} 등록`, '취소', () => {
+  const what = r.kind === 'book' ? '방명록' : shortWon(r.amount);
+  toast(`${r.name} ${what}${r.side ? ' → ' + sideLabel(r.side) : ''} 등록`, '취소', () => {
     const cur = state.guests.get(r.id);
     if (cur && !cur.deleted && commit({ ...cur, deleted: true })) toast(`${cur.name} 등록을 취소했습니다 (명부 › 휴지통에서 되살릴 수 있음)`);
   });
@@ -532,7 +538,7 @@ function submitEntry(e) {
 // ---------- 명부 탭 ----------
 function renderFilterChips() {
   const box = $('filter-chips');
-  const opts = [['__all', '전체'], ...activeSides().map((s) => [s.id, s.label]), ['', '미지정'], ['__trash', '휴지통']];
+  const opts = [['__all', '전체'], ['', '모름'], ...activeSides().map((s) => [s.id, s.label]), ['__trash', '휴지통']];
   if (!opts.some(([id]) => id === state.filterSide)) state.filterSide = '__all';
   // 바뀐 게 없으면 다시 만들지 않는다(누르는 중에 버튼이 바뀌어 터치가 씹히는 것 방지).
   const key = JSON.stringify([opts, state.filterSide, state.sort, state.kindFilter]);
@@ -576,7 +582,7 @@ function matches(g, q) {
 }
 
 function sideOf(g) {
-  // 지워진 상주에 속한 기록은 '미지정'으로 본다.
+  // 지워진 상주에 속한 기록은 '모름'으로 본다.
   const s = state.sides.get(g.side);
   return s && !s.deleted && s.label ? g.side : '';
 }
@@ -629,7 +635,6 @@ function editFormValues() {
     kind: $('e-kind').value,
     side: $('e-side').value,
     relation: $('e-relation').value,
-    memo: $('e-memo').value,
   };
 }
 
@@ -655,11 +660,10 @@ function openEdit(id) {
     const s = state.sides.get(g.side);
     opts.push([g.side, (s?.label || '알 수 없음') + (s?.deleted ? ' (삭제됨)' : '')]);
   }
-  opts.push(['', '미지정']);
+  opts.unshift(['', '모름']);
   for (const [v, l] of opts) { const o = el('option', null, l); o.value = v; sel.append(o); }
   sel.value = g.side;
   $('e-relation').value = g.relation;
-  $('e-memo').value = g.memo;
   $('e-info').textContent = `#${state.numbers.get(g.id)} · ${g.by || '익명'} 입력 · ${fullTime(g.createdAt)}`
     + (g.updatedAt - g.createdAt > 1000 ? ` · 마지막 수정 ${fullTime(g.updatedAt)}` : '');
   updateEditPreview();
@@ -687,8 +691,7 @@ function saveEdit(e) {
   }
   if (now.side !== start.side) patch.side = now.side;
   if (now.kind !== start.kind) { patch.kind = now.kind; if (now.kind === 'book') patch.amount = 0; }
-  if (now.relation !== start.relation) patch.relation = str(now.relation, 60);
-  if (now.memo !== start.memo) patch.memo = str(now.memo, 200);
+  if (now.relation !== start.relation) patch.relation = str(now.relation, 160);
   $('edit-dialog').close();
   if (!Object.keys(patch).length) return;
   if (commit({ ...g, ...patch })) toast('수정했습니다');
@@ -868,9 +871,9 @@ function download(name, mime, content) {
 }
 
 function exportCsv() {
-  const rows = [['번호', '이름', '구분', '금액(원)', '받는 분', '관계/소속', '메모', '입력자', '입력 시각']];
+  const rows = [['번호', '이름', '구분', '금액(원)', '받는 분', '관계/소속/메모', '입력자', '입력 시각']];
   for (const g of sortedForExport()) {
-    rows.push([state.numbers.get(g.id), g.name, KIND_LABEL[g.kind], g.amount, sideLabel(sideOf(g)), g.relation, g.memo, g.by, fullTime(g.createdAt)]);
+    rows.push([state.numbers.get(g.id), g.name, KIND_LABEL[g.kind], g.amount, sideLabel(sideOf(g)), g.relation, g.by, fullTime(g.createdAt)]);
   }
   const csv = '﻿' + rows.map((r) => r.map(csvCell).join(',')).join('\r\n') + '\r\n';
   const d = new Date();
@@ -884,19 +887,19 @@ function dateStamp() {
 }
 
 function exportCsvBySide() {
-  const rows = [['받는 분', '번호', '이름', '구분', '금액(원)', '관계/소속', '메모', '입력자', '입력 시각']];
+  const rows = [['받는 분', '번호', '이름', '구분', '금액(원)', '관계/소속/메모', '입력자', '입력 시각']];
   let total = 0;
   let count = 0;
   for (const grp of groupsBySide()) {
     for (const g of grp.guests) {
-      rows.push([grp.label, state.numbers.get(g.id), g.name, KIND_LABEL[g.kind], g.amount, g.relation, g.memo, g.by, fullTime(g.createdAt)]);
+      rows.push([grp.label, state.numbers.get(g.id), g.name, KIND_LABEL[g.kind], g.amount, g.relation, g.by, fullTime(g.createdAt)]);
     }
-    rows.push([`${grp.label} 소계`, '', `${grp.guests.length}명`, '', grp.sum, '', '', '', '']);
+    rows.push([`${grp.label} 소계`, '', `${grp.guests.length}명`, '', grp.sum, '', '', '']);
     rows.push([]);
     total += grp.sum;
     count += grp.guests.length;
   }
-  rows.push(['총계', '', `${count}명`, '', total, '', '', '', '']);
+  rows.push(['총계', '', `${count}명`, '', total, '', '', '']);
   const csv = '﻿' + rows.map((r) => r.map(csvCell).join(',')).join('\r\n') + '\r\n';
   download(`${safeFileName(state.meta?.title)}_받는분별_${dateStamp()}.csv`, 'text/csv;charset=utf-8', csv);
 }
@@ -913,12 +916,12 @@ function printBySide() {
     const t = el('table', 'table');
     const thead = el('thead');
     const tr = el('tr');
-    for (const h of ['번호', '이름', '구분', '금액', '관계/소속', '메모']) tr.append(el('th', null, h));
+    for (const h of ['번호', '이름', '구분', '금액', '관계/소속/메모']) tr.append(el('th', null, h));
     thead.append(tr);
     const tbody = el('tbody');
     for (const g of grp.guests) {
       const row = el('tr');
-      [state.numbers.get(g.id), g.name, KIND_LABEL[g.kind], g.amount ? won(g.amount) : '-', g.relation, g.memo]
+      [state.numbers.get(g.id), g.name, KIND_LABEL[g.kind], g.amount ? won(g.amount) : '-', g.relation]
         .forEach((c, j) => row.append(el('td', j === 3 ? 'num' : null, String(c ?? ''))));
       tbody.append(row);
     }
@@ -969,13 +972,13 @@ function printList() {
   area.append(el('p', null, `${list.length}명 · 합계 ${won(total)} · ${fullTime(Date.now())} 기준`));
   const t = el('table', 'table');
   const tr = el('tr');
-  for (const h of ['번호', '이름', '구분', '금액', '받는 분', '관계/소속', '메모']) tr.append(el('th', null, h));
+  for (const h of ['번호', '이름', '구분', '금액', '받는 분', '관계/소속/메모']) tr.append(el('th', null, h));
   const thead = el('thead');
   thead.append(tr);
   const tbody = el('tbody');
   for (const g of list) {
     const row = el('tr');
-    [state.numbers.get(g.id), g.name, KIND_LABEL[g.kind], g.amount ? won(g.amount) : '-', sideLabel(sideOf(g)), g.relation, g.memo]
+    [state.numbers.get(g.id), g.name, KIND_LABEL[g.kind], g.amount ? won(g.amount) : '-', sideLabel(sideOf(g)), g.relation]
       .forEach((c, i) => row.append(el('td', i === 3 ? 'num' : null, String(c ?? ''))));
     tbody.append(row);
   }
@@ -1026,7 +1029,7 @@ function renderShareAdmin() {
     del.type = 'button';
     del.onclick = () => {
       const n = liveGuests().filter((g) => g.side === s.id).length;
-      if (!confirm(`'${s.label}'을(를) 목록에서 지울까요?` + (n ? `\n이 분께 등록된 ${n}건은 '미지정'으로 보입니다.` : ''))) return;
+      if (!confirm(`'${s.label}'을(를) 목록에서 지울까요?` + (n ? `\n이 분께 등록된 ${n}건은 '모름'으로 보입니다.` : ''))) return;
       commit({ ...s, deleted: true });
     };
     li.append(rn, del);
@@ -1083,7 +1086,7 @@ async function openRoom(secret) {
   state.room = room;
   loadLocal(room.pk);
   if (secret === FIXED_SECRET) seedDefaults();
-  state.side = str(LS.get(sideKey(room.pk), ''), 40);
+  state.side = ''; // 봉투에 받는 분이 없는 경우가 대부분이라 늘 '모름'으로 시작
   $('home').hidden = true;
   $('app').hidden = false;
   state.sync = new Sync(room, {

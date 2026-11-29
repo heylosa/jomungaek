@@ -59,42 +59,26 @@
         <button class="btn primary" type="submit">추가</button>
       </form>
       <form id="entry-form" class="card entry" autocomplete="off">
-        <label class="field">
-          <span class="label">이름 <span class="req">*</span></span>
-          <input id="f-name" class="big-input" maxlength="40" placeholder="조문객 이름" enterkeyhint="next" required>
-        </label>
+        <input id="f-name" class="name-input" maxlength="40" placeholder="이름" aria-label="이름" enterkeyhint="next" required>
         <div id="dup-warn" class="dup" hidden></div>
 
-        <div class="field">
-          <span class="label">구분</span>
-          <div class="chips" id="kind-chips"></div>
-        </div>
+        <div class="seg" id="kind-chips" role="group" aria-label="구분"></div>
 
-        <div class="field" id="amount-field">
-          <span class="label">금액</span>
-          <div class="chips" id="amount-chips"></div>
+        <div id="amount-field" class="amount-block">
+          <div class="chips tight" id="amount-chips"></div>
           <div class="amount-row">
-            <input id="f-amount" class="big-input" inputmode="decimal" placeholder="직접 입력" aria-label="금액(만원)">
-            <span class="unit">만원</span>
-            <span id="amount-preview" class="muted"></span>
+            <input id="f-amount" inputmode="decimal" placeholder="금액 직접 (5 = 5만원)" aria-label="금액">
+            <span id="amount-preview" class="muted small"></span>
           </div>
         </div>
 
-        <div class="field">
-          <span class="label">받는 분 <span class="muted">(상주)</span></span>
-          <div class="chips" id="side-chips"></div>
-        </div>
+        <input id="f-relation" maxlength="100" list="relation-list" placeholder="관계 / 소속 / 메모 (선택)" aria-label="관계 / 소속 / 메모" enterkeyhint="done">
+        <datalist id="relation-list"></datalist>
 
-        <label class="field">
-          <span class="label">관계 / 소속</span>
-          <input id="f-relation" maxlength="60" list="relation-list" placeholder="예: OO회사, 고교 동창, 이웃" enterkeyhint="next">
-          <datalist id="relation-list"></datalist>
-        </label>
-
-        <label class="field">
-          <span class="label">메모</span>
-          <input id="f-memo" maxlength="200" placeholder="예: 화환, 대리 전달(홍길동 편)" enterkeyhint="done">
-        </label>
+        <details class="more" id="side-more">
+          <summary>받는 분: <b id="side-current">모름</b> <span class="muted small">· 봉투에 적혀 있을 때만</span></summary>
+          <div class="chips tight" id="side-chips"></div>
+        </details>
 
         <button class="btn primary big" type="submit" id="btn-save">등록</button>
       </form>
@@ -203,8 +187,7 @@
     <label class="field"><span class="label">구분</span><select id="e-kind"><option value="both">봉투+방명록</option><option value="env">봉투만</option><option value="book">방명록만</option></select></label>
     <label class="field"><span class="label">금액 <span class="muted">(5 = 5만원, 50000 = 5만원)</span></span><input id="e-amount" inputmode="decimal"><span id="e-amount-preview" class="muted small"></span></label>
     <label class="field"><span class="label">받는 분</span><select id="e-side"></select></label>
-    <label class="field"><span class="label">관계 / 소속</span><input id="e-relation" maxlength="60" list="relation-list"></label>
-    <label class="field"><span class="label">메모</span><input id="e-memo" maxlength="200"></label>
+    <label class="field"><span class="label">관계 / 소속 / 메모</span><input id="e-relation" maxlength="100" list="relation-list"></label>
     <p class="muted small" id="e-info"></p>
     <div class="dialog-actions">
       <button class="btn danger" type="button" id="e-delete">삭제</button>
