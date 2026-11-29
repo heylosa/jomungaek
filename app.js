@@ -185,7 +185,7 @@ const state = {
   filterSide: '__all',
   search: '',
   sort: 'name', // 명부 기본: 이름 가나다순
-  mode: 'env', // 방명록 등록은 일단 뺌: 봉투 등록만
+  mode: LS.get(K_MODE, 'env') === 'book' ? 'book' : 'env',
   kindFilter: '',
   online: [],
   editingId: null,
@@ -373,7 +373,6 @@ function renderKindChips() {
       box.append(b);
     }
   }
-  box.hidden = true; // 방명록 등록은 일단 뺌
   for (const b of box.children) b.classList.toggle('on', b.dataset.mode === state.mode);
   const env = state.mode === 'env';
   // 방명록에는 금액도, 받는 분도 없다
@@ -495,6 +494,9 @@ function guestRow(g, opts = {}) {
   const amt = el('span', 'amt' + (!g.env || g.amount === 0 ? ' zero' : ''), g.env ? shortWon(g.amount) : '-');
   main.append(no, name, amt);
   const sub = el('div', 'row-sub');
+  // 봉투 ✓ / 방명록 ✓ 표시
+  if (g.env) sub.append(el('span', 'tag env', '봉투 ✓'));
+  if (g.book) sub.append(el('span', 'tag book', '방명록 ✓'));
   const bits = [];
   if (g.side) bits.push(sideLabel(g.side));
   if (g.relation) bits.push(g.relation);
@@ -523,7 +525,7 @@ function renderLatest() {
 }
 
 function guestSummary(g) {
-  const flags = g.env ? shortWon(g.amount) : '-';
+  const flags = [g.env ? '봉투 ' + shortWon(g.amount) : null, g.book ? '방명록' : null].filter(Boolean).join(' + ');
   return `#${state.numbers.get(g.id)} ${g.name} · ${flags}${g.relation ? ' · ' + g.relation : ''}`;
 }
 
@@ -672,6 +674,16 @@ function renderFilterChips() {
   }
   sel.value = state.sort;
   sel.onchange = () => { state.sort = sel.value; renderList(); };
+  const ks = el('select', 'sort');
+  ks.setAttribute('aria-label', '구분');
+  for (const [v, l] of [['', '구분 전체'], ['both', '봉투+방명록'], ['env', '봉투만'], ['book', '방명록만'], ['hasEnv', '봉투 낸 분 전체'], ['hasBook', '방명록 쓴 분 전체']]) {
+    const o = el('option', null, l);
+    o.value = v;
+    ks.append(o);
+  }
+  ks.value = state.kindFilter;
+  ks.onchange = () => { state.kindFilter = ks.value; renderList(); };
+  box.append(ks);
   box.append(sel);
 }
 
@@ -875,7 +887,7 @@ function renderSummary() {
     d.append(el('div', 'stat-label', label), el('div', 'stat-value', value));
     return d;
   };
-  stats.append(stat('봉투', env + '건'), stat('부의금 합계', won(total)));
+  stats.append(stat('조문객', list.length + '명'), stat('봉투', env + '건'), stat('방명록', book + '명'), stat('부의금 합계', won(total)));
   const kinds = ['both', 'env', 'book'];
   const kindRows = kinds.map((k) => {
     const gs = list.filter((g) => g.kind === k);
@@ -929,8 +941,9 @@ function renderSummary() {
 }
 
 // 받는 분(형제)별로 묶은 명단: [{ key, label, guests, sum }]
-function groupsBySide() {
-  const list = sortedForExport();
+// envOnly: 엑셀·인쇄·카톡 추출은 봉투 낸 분만(방명록만 쓴 분은 뺀다)
+function groupsBySide(envOnly = true) {
+  const list = envOnly ? sortedForExport() : sortedGuests();
   const keys = [...activeSides().map((s) => s.id), ''];
   return keys.map((key) => {
     const guests = list.filter((g) => sideOf(g) === key);
@@ -942,7 +955,7 @@ const openGroups = new Set();
 function renderSideLists() {
   const box = $('side-lists');
   box.replaceChildren();
-  const groups = groupsBySide();
+  const groups = groupsBySide(false);
   if (!groups.length) { box.append(el('p', 'muted', '아직 없습니다.')); return; }
   for (const grp of groups) {
     const det = el('details', 'side-group');
@@ -1062,7 +1075,7 @@ function kakaoAmount(g) {
 }
 
 function kakaoText(scope) {
-  const all = liveGuests();
+  const all = sortedForExport();
   const groups = groupsBySide()
     .filter((grp) => scope === '__all' || grp.key === scope)
     .map((grp) => ({ ...grp, guests: [...grp.guests].sort((a, b) => a.name.localeCompare(b.name, 'ko')) }));
@@ -1119,9 +1132,13 @@ async function copyKakao() {
 }
 
 // 엑셀·인쇄·받는 분별 명단·카톡 모두 이름 가나다순(같은 이름은 입력 순서)
-function sortedForExport() {
+function sortedGuests() {
   const no = (g) => state.numbers.get(g.id) || 0;
   return liveGuests().sort((a, b) => a.name.localeCompare(b.name, 'ko') || no(a) - no(b));
+}
+// 추출(엑셀·인쇄·카톡)에는 봉투 낸 분만 넣는다. 방명록 정보는 넣지 않는다.
+function sortedForExport() {
+  return sortedGuests().filter((g) => g.env);
 }
 
 function csvCell(v) {
