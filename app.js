@@ -1328,6 +1328,17 @@ function setupSides(e) {
   toast(`받는 분 ${labels.length}명을 추가했습니다`);
 }
 
+// 조문객 기록만(휴지통 포함) 빈 내용으로 덮어써 지운다. 받는 분 목록과 장부 이름은 남긴다.
+function clearGuests() {
+  const targets = [...state.guests.values()].filter((g) => g.name);
+  if (!targets.length) { toast('지울 조문객 기록이 없습니다'); return; }
+  if (!confirm(`조문객 기록 ${targets.length}건(휴지통 포함)을 모든 사람의 화면에서 지웁니다.\n받는 분 목록과 장부 이름은 그대로 둡니다. 되돌릴 수 없습니다.`)) return;
+  for (const g of targets) {
+    commit({ id: g.id, t: 'g', name: '', amount: 0, side: '', relation: '', memo: '', by: '', env: true, book: false, deleted: true, createdAt: g.createdAt });
+  }
+  toast(['조문객 기록을 비웠습니다', '화면 위 표시가 "저장됨"이 될 때까지 기다려 주세요']);
+}
+
 // 다 쓴 뒤: 모든 기록을 빈 내용으로 덮어써 릴레이와 모든 기기에서 지운다.
 async function wipeAll() {
   const n = liveGuests().length;
@@ -1345,6 +1356,7 @@ async function wipeAll() {
 function bind() {
   $('setup-form').addEventListener('submit', setupSides);
   $('btn-wipe').onclick = wipeAll;
+  $('btn-clear-guests').onclick = clearGuests;
   $('btn-retry').onclick = () => location.reload();
   $('nick-skip').onclick = () => { LS.set(K_NICK, '익명'); $('nick-dialog').close(); renderAll(); };
   for (const t of document.querySelectorAll('.tab')) t.onclick = () => showTab(t.dataset.tab);
