@@ -1380,8 +1380,11 @@ async function openRoom(secret) {
   state.room = room;
   loadLocal(room.pk);
   if (secret === FIXED_SECRET) seedDefaults();
-  // 체크리스트 기본 항목: 상복 대여 (모든 기기가 같은 id·시각)
-  if (!getRec('it01')) putRec(sanitize({ id: 'it01', t: 'i', label: '상복 대여', deleted: false, createdAt: SEED_TIME, updatedAt: SEED_TIME }));
+  // 체크리스트 기본 항목 (모든 기기가 같은 id·시각이라 겹치지 않는다)
+  ['상복 대여', '머리 삔', '완장', '상의', '하의', '넥타이', '와이셔츠'].forEach((label, i) => {
+    const id = 'it' + String(i + 1).padStart(2, '0');
+    if (!getRec(id)) putRec(sanitize({ id, t: 'i', label, deleted: false, createdAt: SEED_TIME + i, updatedAt: SEED_TIME + i }));
+  });
   state.side = ''; // 봉투에 받는 분이 없는 경우가 대부분이라 늘 '모름'으로 시작
   $('home').hidden = true;
   $('app').hidden = false;

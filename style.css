@@ -310,15 +310,19 @@ input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 1p
 .check-table { border-collapse: collapse; width: 100%; font-size: 15px; }
 .check-table th, .check-table td { border-bottom: 1px solid var(--line); padding: 4px 6px; text-align: left; }
 .check-table th { font-size: 13px; color: var(--muted); vertical-align: bottom; }
-.check-table th.ck-col { text-align: center; min-width: 76px; position: relative; padding-right: 18px; }
-.ck-label { color: var(--text); font-weight: 700; white-space: nowrap; }
-.ck-count { font-size: 12px; }
-.ck-del { position: absolute; top: 2px; right: 0; border: 0; background: transparent; color: var(--muted); font-size: 12px; cursor: pointer; padding: 2px 4px; }
+.check-table th.ck-col { text-align: center; min-width: 50px; max-width: 64px; position: relative; padding: 4px 10px 4px 4px; }
+.check-table th:first-child, .check-table td.ck-name {
+  position: sticky; left: 0; z-index: 1; background: var(--card);
+}
+.check-table td.ck-cell { padding: 4px 3px; }
+.ck-label { color: var(--text); font-weight: 700; font-size: 12.5px; line-height: 1.25; word-break: keep-all; }
+.ck-count { font-size: 11px; }
+.ck-del { position: absolute; top: 0; right: 0; border: 0; background: transparent; color: var(--muted); font-size: 10px; cursor: pointer; padding: 2px 3px; opacity: 0.7; }
 .ck-grp td { font-size: 12px; font-weight: 700; color: var(--muted); padding-top: 12px; border-bottom: 0; }
 .ck-name { font-weight: 600; white-space: nowrap; }
 .ck-cell { text-align: center !important; }
 .ck-box {
-  width: 40px; height: 34px; border-radius: 8px; border: 1.5px solid var(--line);
+  width: 36px; height: 34px; border-radius: 8px; border: 1.5px solid var(--line);
   background: var(--card); font-size: 18px; font-weight: 800; cursor: pointer; color: var(--chip-on-text);
 }
 .ck-box.on { background: var(--chip-on); border-color: var(--chip-on); }
