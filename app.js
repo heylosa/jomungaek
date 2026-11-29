@@ -1080,23 +1080,18 @@ function kakaoText(scope) {
     .map((grp) => ({ ...grp, guests: [...grp.guests].sort((a, b) => a.name.localeCompare(b.name, 'ko')) }));
   const list = groups.flatMap((grp) => grp.guests);
   const total = list.reduce((s, g) => s + g.amount, 0);
-  const env = list.filter((g) => g.env).length;
-  const book = list.filter((g) => g.book).length;
-  const both = list.filter((g) => g.env && g.book).length;
   const lines = [];
   lines.push(`[${state.meta?.title || '부의록'}]`);
-  if (scope !== '__all') lines.push(`받는 분: ${sideLabel(scope)}`);
+  if (scope !== '__all' && scope) lines.push(`받는 분: ${sideLabel(scope)}`);
   lines.push(`${timeStr(Date.now())} 기준 · ${list.length}명 · 부의금 ${won(total)}`);
-  lines.push(`봉투 ${env} · 방명록 ${book} (둘 다 ${both})`);
-  for (const grp of groups) {
+  // 받는 분을 모르는 분은 머리줄 없이 맨 앞에, 받는 분이 적힌 분만 ■ 묶음으로.
+  for (const grp of [...groups].sort((x, y) => (x.key ? 1 : 0) - (y.key ? 1 : 0))) {
+    if (!grp.guests.length) continue;
     lines.push('');
-    const head = grp.key ? grp.label : '받는 분 모름';
-    lines.push(`■ ${head} · ${grp.guests.length}명 · ${won(grp.sum)}`);
+    if (grp.key) lines.push(`■ ${grp.label} · ${grp.guests.length}명 · ${won(grp.sum)}`);
     grp.guests.forEach((g, i) => {
       let line = `${i + 1}. ${g.name}${kakaoAmount(g)}`;
       if (g.relation) line += ` · ${g.relation}`;
-      if (!g.book) line += ' (봉투만)';
-      else if (!g.env) line += ' (방명록만)';
       lines.push(line);
     });
   }
