@@ -110,7 +110,7 @@
         <h3>받는 분별 <span class="muted small">(누르면 그 분 손님만 보기)</span></h3>
         <table class="table" id="by-side"></table>
       </div>
-      <div class="card">
+      <div class="card" hidden>
         <h3>봉투 · 방명록 구분 <span class="muted small">(누르면 해당 명단 보기)</span></h3>
         <table class="table" id="by-kind"></table>
       </div>
@@ -205,7 +205,7 @@
   <form id="edit-form" method="dialog" autocomplete="off">
     <h3>수정</h3>
     <label class="field"><span class="label">이름</span><input id="e-name" maxlength="40" required></label>
-    <label class="field"><span class="label">구분</span><select id="e-kind"><option value="both">봉투+방명록</option><option value="env">봉투만</option><option value="book">방명록만</option></select></label>
+    <label class="field" hidden><span class="label">구분</span><select id="e-kind"><option value="both">봉투+방명록</option><option value="env">봉투만</option><option value="book">방명록만</option></select></label>
     <label class="field"><span class="label">금액 <span class="muted">(5 = 5만원, 50000 = 5만원)</span></span><input id="e-amount" inputmode="decimal"><span id="e-amount-preview" class="muted small"></span></label>
     <label class="field"><span class="label">받는 분</span><select id="e-side"></select></label>
     <label class="field"><span class="label">관계 / 소속 / 메모</span><input id="e-relation" maxlength="100" list="relation-list"></label>

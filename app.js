@@ -185,7 +185,7 @@ const state = {
   filterSide: '__all',
   search: '',
   sort: 'name', // 명부 기본: 이름 가나다순
-  mode: LS.get(K_MODE, 'env') === 'book' ? 'book' : 'env',
+  mode: 'env', // 방명록 등록은 일단 뺌: 봉투 등록만
   kindFilter: '',
   online: [],
   editingId: null,
@@ -373,6 +373,7 @@ function renderKindChips() {
       box.append(b);
     }
   }
+  box.hidden = true; // 방명록 등록은 일단 뺌
   for (const b of box.children) b.classList.toggle('on', b.dataset.mode === state.mode);
   const env = state.mode === 'env';
   // 방명록에는 금액도, 받는 분도 없다
@@ -494,9 +495,6 @@ function guestRow(g, opts = {}) {
   const amt = el('span', 'amt' + (!g.env || g.amount === 0 ? ' zero' : ''), g.env ? shortWon(g.amount) : '-');
   main.append(no, name, amt);
   const sub = el('div', 'row-sub');
-  // 봉투 ✓ / 방명록 ✓ 표시
-  if (g.env) sub.append(el('span', 'tag env', '봉투 ✓'));
-  if (g.book) sub.append(el('span', 'tag book', '방명록 ✓'));
   const bits = [];
   if (g.side) bits.push(sideLabel(g.side));
   if (g.relation) bits.push(g.relation);
@@ -525,7 +523,7 @@ function renderLatest() {
 }
 
 function guestSummary(g) {
-  const flags = [g.env ? '봉투 ' + shortWon(g.amount) : null, g.book ? '방명록' : null].filter(Boolean).join(' + ');
+  const flags = g.env ? shortWon(g.amount) : '-';
   return `#${state.numbers.get(g.id)} ${g.name} · ${flags}${g.relation ? ' · ' + g.relation : ''}`;
 }
 
@@ -674,16 +672,6 @@ function renderFilterChips() {
   }
   sel.value = state.sort;
   sel.onchange = () => { state.sort = sel.value; renderList(); };
-  const ks = el('select', 'sort');
-  ks.setAttribute('aria-label', '구분');
-  for (const [v, l] of [['', '구분 전체'], ['both', '봉투+방명록'], ['env', '봉투만'], ['book', '방명록만'], ['hasEnv', '봉투 낸 분 전체'], ['hasBook', '방명록 쓴 분 전체']]) {
-    const o = el('option', null, l);
-    o.value = v;
-    ks.append(o);
-  }
-  ks.value = state.kindFilter;
-  ks.onchange = () => { state.kindFilter = ks.value; renderList(); };
-  box.append(ks);
   box.append(sel);
 }
 
@@ -887,7 +875,7 @@ function renderSummary() {
     d.append(el('div', 'stat-label', label), el('div', 'stat-value', value));
     return d;
   };
-  stats.append(stat('조문객', list.length + '명'), stat('봉투', env + '건'), stat('방명록', book + '명'), stat('부의금 합계', won(total)));
+  stats.append(stat('봉투', env + '건'), stat('부의금 합계', won(total)));
   const kinds = ['both', 'env', 'book'];
   const kindRows = kinds.map((k) => {
     const gs = list.filter((g) => g.kind === k);
@@ -1160,9 +1148,9 @@ function download(name, mime, content) {
 }
 
 function exportCsv() {
-  const rows = [['번호', '이름', '구분', '금액(원)', '받는 분', '관계/소속/메모', '입력자', '입력 시각']];
+  const rows = [['번호', '이름', '금액(원)', '받는 분', '관계/소속/메모', '입력자', '입력 시각']];
   for (const g of sortedForExport()) {
-    rows.push([state.numbers.get(g.id), g.name, KIND_LABEL[g.kind], g.amount, sideLabel(sideOf(g)), g.relation, g.by, fullTime(g.createdAt)]);
+    rows.push([state.numbers.get(g.id), g.name, g.amount, sideLabel(sideOf(g)), g.relation, g.by, fullTime(g.createdAt)]);
   }
   const csv = '﻿' + rows.map((r) => r.map(csvCell).join(',')).join('\r\n') + '\r\n';
   const d = new Date();
@@ -1176,19 +1164,19 @@ function dateStamp() {
 }
 
 function exportCsvBySide() {
-  const rows = [['받는 분', '번호', '이름', '구분', '금액(원)', '관계/소속/메모', '입력자', '입력 시각']];
+  const rows = [['받는 분', '번호', '이름', '금액(원)', '관계/소속/메모', '입력자', '입력 시각']];
   let total = 0;
   let count = 0;
   for (const grp of groupsBySide()) {
     for (const g of grp.guests) {
-      rows.push([grp.label, state.numbers.get(g.id), g.name, KIND_LABEL[g.kind], g.amount, g.relation, g.by, fullTime(g.createdAt)]);
+      rows.push([grp.label, state.numbers.get(g.id), g.name, g.amount, g.relation, g.by, fullTime(g.createdAt)]);
     }
-    rows.push([`${grp.label} 소계`, '', `${grp.guests.length}명`, '', grp.sum, '', '', '']);
+    rows.push([`${grp.label} 소계`, '', `${grp.guests.length}명`, grp.sum, '', '', '']);
     rows.push([]);
     total += grp.sum;
     count += grp.guests.length;
   }
-  rows.push(['총계', '', `${count}명`, '', total, '', '', '']);
+  rows.push(['총계', '', `${count}명`, total, '', '', '']);
   const csv = '﻿' + rows.map((r) => r.map(csvCell).join(',')).join('\r\n') + '\r\n';
   download(`${safeFileName(state.meta?.title)}_받는분별_${dateStamp()}.csv`, 'text/csv;charset=utf-8', csv);
 }
@@ -1205,13 +1193,13 @@ function printBySide() {
     const t = el('table', 'table');
     const thead = el('thead');
     const tr = el('tr');
-    for (const h of ['번호', '이름', '구분', '금액', '관계/소속/메모']) tr.append(el('th', null, h));
+    for (const h of ['번호', '이름', '금액', '관계/소속/메모']) tr.append(el('th', null, h));
     thead.append(tr);
     const tbody = el('tbody');
     for (const g of grp.guests) {
       const row = el('tr');
-      [state.numbers.get(g.id), g.name, KIND_LABEL[g.kind], g.amount ? won(g.amount) : '-', g.relation]
-        .forEach((c, j) => row.append(el('td', j === 3 ? 'num' : null, String(c ?? ''))));
+      [state.numbers.get(g.id), g.name, g.amount ? won(g.amount) : '-', g.relation]
+        .forEach((c, j) => row.append(el('td', j === 2 ? 'num' : null, String(c ?? ''))));
       tbody.append(row);
     }
     t.append(thead, tbody);
@@ -1261,14 +1249,14 @@ function printList() {
   area.append(el('p', null, `${list.length}명 · 합계 ${won(total)} · ${fullTime(Date.now())} 기준`));
   const t = el('table', 'table');
   const tr = el('tr');
-  for (const h of ['번호', '이름', '구분', '금액', '받는 분', '관계/소속/메모']) tr.append(el('th', null, h));
+  for (const h of ['번호', '이름', '금액', '받는 분', '관계/소속/메모']) tr.append(el('th', null, h));
   const thead = el('thead');
   thead.append(tr);
   const tbody = el('tbody');
   for (const g of list) {
     const row = el('tr');
-    [state.numbers.get(g.id), g.name, KIND_LABEL[g.kind], g.amount ? won(g.amount) : '-', sideLabel(sideOf(g)), g.relation]
-      .forEach((c, i) => row.append(el('td', i === 3 ? 'num' : null, String(c ?? ''))));
+    [state.numbers.get(g.id), g.name, g.amount ? won(g.amount) : '-', sideLabel(sideOf(g)), g.relation]
+      .forEach((c, i) => row.append(el('td', i === 2 ? 'num' : null, String(c ?? ''))));
     tbody.append(row);
   }
   t.append(thead, tbody);
