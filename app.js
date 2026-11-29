@@ -921,6 +921,7 @@ function renderSummary() {
   });
   renderSideLists();
   renderKakao();
+  renderFullKakao();
 
   const byAmt = new Map();
   for (const g of list) byAmt.set(g.amount, (byAmt.get(g.amount) || 0) + 1);
@@ -1085,6 +1086,12 @@ function kakaoText(scope) {
   lines.push(`[${state.meta?.title || '부의록'}]`);
   if (scope !== '__all' && scope) lines.push(`받는 분: ${sideLabel(scope)}`);
   lines.push(`${timeStr(Date.now())} 기준 · ${list.length}명 · 부의금 ${won(total)}`);
+  if (exportFull) {
+    const env = list.filter((g) => g.env).length;
+    const book = list.filter((g) => g.book).length;
+    const both = list.filter((g) => g.env && g.book).length;
+    lines.push(`봉투 ${env} · 방명록 ${book} (둘 다 ${both})`);
+  }
   // 받는 분을 모르는 분은 머리줄 없이 맨 앞에, 받는 분이 적힌 분만 ■ 묶음으로.
   for (const grp of [...groups].sort((x, y) => (x.key ? 1 : 0) - (y.key ? 1 : 0))) {
     if (!grp.guests.length) continue;
@@ -1093,6 +1100,8 @@ function kakaoText(scope) {
     grp.guests.forEach((g, i) => {
       let line = `${i + 1}. ${g.name}${kakaoAmount(g)}`;
       if (g.relation) line += ` · ${g.relation}`;
+      if (exportFull && !g.book) line += ' (봉투만)';
+      else if (exportFull && !g.env) line += ' (방명록만)';
       lines.push(line);
     });
   }
@@ -1113,8 +1122,8 @@ function renderKakao() {
   $('kakao-preview').textContent = kakaoText(sel.value);
 }
 
-async function copyKakao() {
-  const text = kakaoText($('kakao-scope').value);
+async function copyKakao(full = false) {
+  const text = full === true ? withFull(kakaoText)('__all') : kakaoText($('kakao-scope').value);
   try {
     await navigator.clipboard.writeText(text);
   } catch {
@@ -1137,8 +1146,37 @@ function sortedGuests() {
   return liveGuests().sort((a, b) => a.name.localeCompare(b.name, 'ko') || no(a) - no(b));
 }
 // 추출(엑셀·인쇄·카톡)에는 봉투 낸 분만 넣는다. 방명록 정보는 넣지 않는다.
+// 숨은 화면(명부 탭 10초 안에 20번)에서 뽑을 때만 방명록까지 포함한다.
+let exportFull = false;
 function sortedForExport() {
-  return sortedGuests().filter((g) => g.env);
+  return exportFull ? sortedGuests() : sortedGuests().filter((g) => g.env);
+}
+function withFull(fn) {
+  return (...args) => {
+    exportFull = true;
+    try { return fn(...args); } finally { exportFull = false; }
+  };
+}
+const kindCol = () => (exportFull ? ['구분'] : []);
+const kindVal = (g) => (exportFull ? [KIND_LABEL[g.kind]] : []);
+
+// 명부 탭을 10초 안에 20번 누르면 숨은 화면을 연다.
+const secretTaps = [];
+function secretTap() {
+  const now = Date.now();
+  secretTaps.push(now);
+  while (secretTaps.length && now - secretTaps[0] > 10000) secretTaps.shift();
+  if (secretTaps.length < 20) return;
+  secretTaps.length = 0;
+  $('full-card').hidden = false;
+  renderFullKakao();
+  showTab('summary');
+  $('full-card').scrollIntoView({ block: 'start' });
+  toast(['숨은 화면을 열었습니다', '방명록 포함 추출']);
+}
+function renderFullKakao() {
+  if ($('full-card').hidden) return;
+  $('full-preview').textContent = withFull(kakaoText)('__all');
 }
 
 function csvCell(v) {
@@ -1165,14 +1203,14 @@ function download(name, mime, content) {
 }
 
 function exportCsv() {
-  const rows = [['번호', '이름', '금액(원)', '받는 분', '관계/소속/메모', '입력자', '입력 시각']];
+  const rows = [['번호', '이름', ...kindCol(), '금액(원)', '받는 분', '관계/소속/메모', '입력자', '입력 시각']];
   for (const g of sortedForExport()) {
-    rows.push([state.numbers.get(g.id), g.name, g.amount, sideLabel(sideOf(g)), g.relation, g.by, fullTime(g.createdAt)]);
+    rows.push([state.numbers.get(g.id), g.name, ...kindVal(g), g.amount, sideLabel(sideOf(g)), g.relation, g.by, fullTime(g.createdAt)]);
   }
   const csv = '﻿' + rows.map((r) => r.map(csvCell).join(',')).join('\r\n') + '\r\n';
   const d = new Date();
   const stamp = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
-  download(`${safeFileName(state.meta?.title)}_부의록_${stamp}.csv`, 'text/csv;charset=utf-8', csv);
+  download(`${safeFileName(state.meta?.title)}_부의록${exportFull ? '_방명록포함' : ''}_${stamp}.csv`, 'text/csv;charset=utf-8', csv);
 }
 
 function dateStamp() {
@@ -1181,21 +1219,22 @@ function dateStamp() {
 }
 
 function exportCsvBySide() {
-  const rows = [['받는 분', '번호', '이름', '금액(원)', '관계/소속/메모', '입력자', '입력 시각']];
+  const rows = [['받는 분', '번호', '이름', ...kindCol(), '금액(원)', '관계/소속/메모', '입력자', '입력 시각']];
+  const pad = kindCol().map(() => '');
   let total = 0;
   let count = 0;
   for (const grp of groupsBySide()) {
     for (const g of grp.guests) {
-      rows.push([grp.label, state.numbers.get(g.id), g.name, g.amount, g.relation, g.by, fullTime(g.createdAt)]);
+      rows.push([grp.label, state.numbers.get(g.id), g.name, ...kindVal(g), g.amount, g.relation, g.by, fullTime(g.createdAt)]);
     }
-    rows.push([`${grp.label} 소계`, '', `${grp.guests.length}명`, grp.sum, '', '', '']);
+    rows.push([`${grp.label} 소계`, '', `${grp.guests.length}명`, ...pad, grp.sum, '', '', '']);
     rows.push([]);
     total += grp.sum;
     count += grp.guests.length;
   }
-  rows.push(['총계', '', `${count}명`, total, '', '', '']);
+  rows.push(['총계', '', `${count}명`, ...pad, total, '', '', '']);
   const csv = '﻿' + rows.map((r) => r.map(csvCell).join(',')).join('\r\n') + '\r\n';
-  download(`${safeFileName(state.meta?.title)}_받는분별_${dateStamp()}.csv`, 'text/csv;charset=utf-8', csv);
+  download(`${safeFileName(state.meta?.title)}_받는분별${exportFull ? '_방명록포함' : ''}_${dateStamp()}.csv`, 'text/csv;charset=utf-8', csv);
 }
 
 function printBySide() {
@@ -1210,13 +1249,13 @@ function printBySide() {
     const t = el('table', 'table');
     const thead = el('thead');
     const tr = el('tr');
-    for (const h of ['번호', '이름', '금액', '관계/소속/메모']) tr.append(el('th', null, h));
+    for (const h of ['번호', '이름', ...kindCol(), '금액', '관계/소속/메모']) tr.append(el('th', null, h));
     thead.append(tr);
     const tbody = el('tbody');
     for (const g of grp.guests) {
       const row = el('tr');
-      [state.numbers.get(g.id), g.name, g.amount ? won(g.amount) : '-', g.relation]
-        .forEach((c, j) => row.append(el('td', j === 2 ? 'num' : null, String(c ?? ''))));
+      [state.numbers.get(g.id), g.name, ...kindVal(g), g.amount ? won(g.amount) : '-', g.relation]
+        .forEach((c, j) => row.append(el('td', j === 2 + kindCol().length ? 'num' : null, String(c ?? ''))));
       tbody.append(row);
     }
     t.append(thead, tbody);
@@ -1266,14 +1305,14 @@ function printList() {
   area.append(el('p', null, `${list.length}명 · 합계 ${won(total)} · ${fullTime(Date.now())} 기준`));
   const t = el('table', 'table');
   const tr = el('tr');
-  for (const h of ['번호', '이름', '금액', '받는 분', '관계/소속/메모']) tr.append(el('th', null, h));
+  for (const h of ['번호', '이름', ...kindCol(), '금액', '받는 분', '관계/소속/메모']) tr.append(el('th', null, h));
   const thead = el('thead');
   thead.append(tr);
   const tbody = el('tbody');
   for (const g of list) {
     const row = el('tr');
-    [state.numbers.get(g.id), g.name, g.amount ? won(g.amount) : '-', sideLabel(sideOf(g)), g.relation]
-      .forEach((c, i) => row.append(el('td', i === 2 ? 'num' : null, String(c ?? ''))));
+    [state.numbers.get(g.id), g.name, ...kindVal(g), g.amount ? won(g.amount) : '-', sideLabel(sideOf(g)), g.relation]
+      .forEach((c, i) => row.append(el('td', i === 2 + kindCol().length ? 'num' : null, String(c ?? ''))));
     tbody.append(row);
   }
   t.append(thead, tbody);
@@ -1462,7 +1501,7 @@ function bind() {
   $('setup-form').addEventListener('submit', setupSides);
   $('btn-retry').onclick = () => location.reload();
   $('nick-skip').onclick = () => { LS.set(K_NICK, '익명'); $('nick-dialog').close(); renderAll(); };
-  for (const t of document.querySelectorAll('.tab')) t.onclick = () => showTab(t.dataset.tab);
+  for (const t of document.querySelectorAll('.tab')) t.onclick = () => { showTab(t.dataset.tab); if (t.dataset.tab === 'list') secretTap(); };
 
   $('entry-form').addEventListener('submit', submitEntry);
   $('f-name').addEventListener('input', checkDup);
@@ -1493,7 +1532,13 @@ function bind() {
   $('btn-nick').onclick = () => askNick(true);
 
   $('btn-csv').onclick = exportCsv;
-  $('btn-kakao').onclick = copyKakao;
+  $('btn-kakao').onclick = () => copyKakao();
+  $('btn-full-kakao').onclick = () => copyKakao(true);
+  $('btn-full-csv-side').onclick = withFull(exportCsvBySide);
+  $('btn-full-csv').onclick = withFull(exportCsv);
+  $('btn-full-print-side').onclick = withFull(printBySide);
+  $('btn-full-print').onclick = withFull(printList);
+  $('btn-full-hide').onclick = () => { $('full-card').hidden = true; };
   $('check-add-form').addEventListener('submit', (e) => {
     e.preventDefault();
     const label = str($('check-add').value, 20);

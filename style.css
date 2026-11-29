@@ -378,3 +378,6 @@ input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 1p
   .print-area .table { font-size: 12px; }
   .print-area .table th, .print-area .table td { border-bottom: 1px solid #999; padding: 4px; color: #000; }
 }
+
+.tab { touch-action: manipulation; }
+.full-card { border: 2px dashed currentColor; }

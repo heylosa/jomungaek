@@ -126,6 +126,19 @@
         <h3>입력자별</h3>
         <table class="table" id="by-user"></table>
       </div>
+      <div class="card kakao full-card" id="full-card" hidden>
+        <h3>숨은 화면 · 방명록 포함 추출</h3>
+        <p class="muted small">여기서 뽑을 때만 방명록에만 쓴 분과 봉투·방명록 구분이 들어갑니다.</p>
+        <pre id="full-preview" class="kakao-preview"></pre>
+        <div class="btn-col">
+          <button class="btn primary big" id="btn-full-kakao" type="button">카톡용 명부 복사 (방명록 포함)</button>
+          <button class="btn" id="btn-full-csv-side" type="button">엑셀 · 받는 분별 (방명록 포함)</button>
+          <button class="btn" id="btn-full-csv" type="button">엑셀 · 전체 (방명록 포함)</button>
+          <button class="btn" id="btn-full-print-side" type="button">인쇄 · 받는 분별 (방명록 포함)</button>
+          <button class="btn" id="btn-full-print" type="button">인쇄 · 전체 (방명록 포함)</button>
+          <button class="btn" id="btn-full-hide" type="button">숨은 화면 닫기</button>
+        </div>
+      </div>
       <div class="card kakao">
         <h3>카톡으로 보내기</h3>
         <select id="kakao-scope" aria-label="보낼 범위"></select>
