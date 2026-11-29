@@ -263,10 +263,17 @@ function loadLocal(pk) {
 
 // ---------- 화면 공통 ----------
 let toastTimer = null;
+// msg가 배열이면 [윗줄(굵게), 아랫줄] 두 줄로 보여준다.
 function toast(msg, actionLabel, action) {
   const t = $('toast');
   t.replaceChildren();
-  t.append(el('span', null, msg));
+  if (Array.isArray(msg)) {
+    const box = el('div', 'toast-text');
+    box.append(el('div', 'toast-main', msg[0]), el('div', 'toast-sub', msg[1]));
+    t.append(box);
+  } else {
+    t.append(el('span', null, msg));
+  }
   if (actionLabel) {
     const b = el('button', 'toast-btn', actionLabel);
     b.type = 'button';
@@ -529,7 +536,7 @@ function submitEntry(e) {
   checkDup();
   $('f-name').focus();
   const what = r.kind === 'book' ? '방명록' : shortWon(r.amount);
-  toast(`${r.name} ${what}${r.side ? ' → ' + sideLabel(r.side) : ''} 등록`, '취소', () => {
+  toast([`${r.name} · ${what}`, '등록 완료' + (r.side ? ' → ' + sideLabel(r.side) : '')], '취소', () => {
     const cur = state.guests.get(r.id);
     if (cur && !cur.deleted && commit({ ...cur, deleted: true })) toast(`${cur.name} 등록을 취소했습니다 (명부 › 휴지통에서 되살릴 수 있음)`);
   });
