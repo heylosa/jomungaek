@@ -174,7 +174,7 @@ const state = {
   side: '',
   filterSide: '__all',
   search: '',
-  sort: 'new',
+  sort: 'name', // 명부 기본: 이름 가나다순
   mode: LS.get(K_MODE, 'env') === 'book' ? 'book' : 'env',
   kindFilter: '',
   online: [],
@@ -654,7 +654,7 @@ function renderFilterChips() {
   }
   const sel = el('select', 'sort');
   sel.setAttribute('aria-label', '정렬');
-  for (const [v, l] of [['new', '최신순'], ['no', '번호순'], ['name', '이름순'], ['amount', '금액순']]) {
+  for (const [v, l] of [['name', '이름 ㄱ→ㅎ'], ['nameDesc', '이름 ㅎ→ㄱ'], ['new', '최신순'], ['no', '번호순'], ['amount', '금액순']]) {
     const o = el('option', null, l);
     o.value = v;
     sel.append(o);
@@ -705,7 +705,8 @@ function renderList() {
   const sorters = {
     new: (a, b) => b.createdAt - a.createdAt,
     no: (a, b) => no(a) - no(b),
-    name: (a, b) => a.name.localeCompare(b.name, 'ko'),
+    name: (a, b) => a.name.localeCompare(b.name, 'ko') || no(a) - no(b),
+    nameDesc: (a, b) => b.name.localeCompare(a.name, 'ko') || no(a) - no(b),
     amount: (a, b) => b.amount - a.amount || no(a) - no(b),
   };
   list.sort(trash ? (a, b) => b.updatedAt - a.updatedAt : (sorters[state.sort] || sorters.new));
@@ -885,7 +886,7 @@ function renderSummary() {
     state.filterSide = sideKeys[i];
     state.search = '';
     $('search').value = '';
-    state.sort = 'no';
+    state.sort = 'name';
     showTab('list');
     renderList();
   });
