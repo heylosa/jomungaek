@@ -59,10 +59,9 @@
         <button class="btn primary" type="submit">추가</button>
       </form>
       <form id="entry-form" class="card entry" autocomplete="off">
+        <div class="seg" id="kind-chips" role="group" aria-label="등록 방식"></div>
         <input id="f-name" class="name-input" maxlength="40" placeholder="이름" aria-label="이름" enterkeyhint="next" required>
         <div id="dup-warn" class="dup" hidden></div>
-
-        <div class="seg" id="kind-chips" role="group" aria-label="구분"></div>
 
         <div id="amount-field" class="amount-block">
           <div class="chips tight" id="amount-chips"></div>
@@ -121,6 +120,13 @@
       <div class="card">
         <h3>입력자별</h3>
         <table class="table" id="by-user"></table>
+      </div>
+      <div class="card kakao">
+        <h3>카톡으로 보내기</h3>
+        <select id="kakao-scope" aria-label="보낼 범위"></select>
+        <pre id="kakao-preview" class="kakao-preview"></pre>
+        <button class="btn primary big" id="btn-kakao" type="button">카톡용 명부 복사</button>
+        <p class="muted small">복사한 뒤 카톡 대화방에 붙여넣기 하세요.</p>
       </div>
       <div class="card">
         <h3>내보내기 · 백업</h3>

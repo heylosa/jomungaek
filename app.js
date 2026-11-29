@@ -26,6 +26,12 @@ const FIXED_SECRET = 'LnzEWwT_YJBfHmGzkJh_LA';
 // 누가 이름을 고치거나 지우면(더 늦은 시각) 그쪽이 이긴다.
 const DEFAULT_TITLE = '故 이용자 님 부의록';
 const KIND_LABEL = { both: '봉투+방명록', env: '봉투만', book: '방명록만' };
+function flagsOf(r) {
+  let env = typeof r.env === 'boolean' ? r.env : r.kind !== 'book';
+  let book = typeof r.book === 'boolean' ? r.book : r.kind !== 'env';
+  if (!env && !book) env = true;
+  return { env, book, kind: env && book ? 'both' : env ? 'env' : 'book' };
+}
 function kindMatch(g, f) {
   if (!f) return true;
   if (f === 'hasEnv') return g.kind !== 'book';
@@ -56,6 +62,7 @@ function seedDefaults() {
 }
 const K_NICK = 'jmg1:nick';
 const K_DEVICE = 'jmg1:device';
+const K_MODE = 'jmg1:mode';
 const roomKey = (pk) => 'jmg1:room:' + pk;
 const sideKey = (pk) => 'jmg1:side:' + pk;
 
@@ -147,7 +154,7 @@ function sanitize(r) {
       id, t: 'g',
       name: str(r.name, 40), amount, side,
       relation: str([str(r.relation, 100), str(r.memo, 100)].filter(Boolean).join(' / '), 160), memo: '', by: str(r.by, 20),
-      kind: KIND_LABEL[r.kind] ? r.kind : 'both',
+      ...flagsOf(r),
       deleted: r.deleted === true, createdAt, updatedAt,
     };
   }
@@ -168,7 +175,7 @@ const state = {
   filterSide: '__all',
   search: '',
   sort: 'new',
-  kind: 'both',
+  mode: LS.get(K_MODE, 'env') === 'book' ? 'book' : 'env',
   kindFilter: '',
   online: [],
   editingId: null,
@@ -334,20 +341,32 @@ function renderAll() {
 // ---------- 입력 탭 ----------
 const AMOUNTS = [50000, 100000, 150000, 200000, 300000, 500000, 1000000];
 
+// 입력 방식: 봉투 등록 / 방명록 등록 (기기마다 기억)
+const MODE_LABEL = { env: '봉투', book: '방명록' };
 function renderKindChips() {
   const box = $('kind-chips');
   if (!box.childElementCount) {
-    for (const k of ['both', 'env', 'book']) {
-      const b = el('button', 'chip', KIND_LABEL[k]);
+    for (const m of ['env', 'book']) {
+      const b = el('button', 'chip', MODE_LABEL[m] + ' 등록');
       b.type = 'button';
-      b.dataset.kind = k;
-      b.onclick = () => { state.kind = k; renderKindChips(); };
+      b.dataset.mode = m;
+      b.onclick = () => {
+        state.mode = m;
+        LS.set(K_MODE, m);
+        renderKindChips();
+        checkDup();
+        $('f-name').focus();
+      };
       box.append(b);
     }
   }
-  for (const b of box.children) b.classList.toggle('on', b.dataset.kind === state.kind);
-  // 방명록만 쓴 분은 금액이 없다
-  $('amount-field').hidden = state.kind === 'book';
+  for (const b of box.children) b.classList.toggle('on', b.dataset.mode === state.mode);
+  const env = state.mode === 'env';
+  // 방명록에는 금액도, 받는 분도 없다
+  $('amount-field').hidden = !env;
+  $('side-more').hidden = !env;
+  $('f-name').placeholder = env ? '봉투에 적힌 이름' : '방명록에 적힌 이름';
+  markSideChips();
 }
 
 function renderAmountChips() {
@@ -382,7 +401,8 @@ function markSideChips() {
   for (const b of $('side-chips').querySelectorAll('button[data-side]')) b.classList.toggle('on', b.dataset.side === state.side);
   // 지금 누구 손님으로 들어가는지 버튼에 항상 보이게 한다.
   $('side-current').textContent = sideLabel(state.side);
-  $('btn-save').textContent = state.side ? '등록 → ' + sideLabel(state.side) : '등록';
+  const label = (state.mode === 'book' ? '방명록' : '봉투') + ' 등록';
+  $('btn-save').textContent = state.mode === 'env' && state.side ? label + ' → ' + sideLabel(state.side) : label;
 }
 
 function renderSideChips() {
@@ -458,14 +478,16 @@ function guestRow(g, opts = {}) {
   const main = el('div', 'row-main');
   const no = el('span', 'no', '#' + (state.numbers.get(g.id) || '?'));
   const name = el('span', 'name', g.name);
-  const amt = el('span', 'amt' + (g.kind === 'book' || g.amount === 0 ? ' zero' : ''), g.kind === 'book' ? '방명록만' : shortWon(g.amount));
+  const amt = el('span', 'amt' + (!g.env || g.amount === 0 ? ' zero' : ''), g.env ? shortWon(g.amount) : '-');
   main.append(no, name, amt);
   const sub = el('div', 'row-sub');
-  const bits = [sideLabel(g.side)];
-  if (g.kind === 'env') bits.unshift('봉투만');
+  // 봉투 ✓ / 방명록 ✓ 표시
+  if (g.env) sub.append(el('span', 'tag env', '봉투 ✓'));
+  if (g.book) sub.append(el('span', 'tag book', '방명록 ✓'));
+  const bits = [];
+  if (g.side) bits.push(sideLabel(g.side));
   if (g.relation) bits.push(g.relation);
-  if (g.memo) bits.push(g.memo);
-  sub.textContent = bits.join(' · ');
+  if (bits.length) sub.append(el('span', null, bits.join(' · ')));
   const meta = el('div', 'row-meta');
   let metaText = (g.by || '익명') + ' · ' + timeStr(g.createdAt);
   if (g.deleted) metaText += ' · 삭제됨 ' + timeStr(g.updatedAt);
@@ -480,7 +502,7 @@ function guestRow(g, opts = {}) {
 }
 
 function renderLatest() {
-  const list = liveGuests().sort((a, b) => b.createdAt - a.createdAt).slice(0, 8);
+  const list = liveGuests().sort((a, b) => b.updatedAt - a.updatedAt).slice(0, 8);
   const ul = $('latest-list');
   if (!list.length) {
     ul.replaceChildren(el('li', 'empty', '아직 등록된 조문객이 없습니다.'));
@@ -489,44 +511,102 @@ function renderLatest() {
   ul.replaceChildren(...list.map((g) => guestRow(g)));
 }
 
+function guestSummary(g) {
+  const flags = [g.env ? '봉투 ' + shortWon(g.amount) : null, g.book ? '방명록' : null].filter(Boolean).join(' + ');
+  return `#${state.numbers.get(g.id)} ${g.name} · ${flags}${g.relation ? ' · ' + g.relation : ''}`;
+}
+
+// 같은 이름 확인: 반대쪽(봉투↔방명록)에만 있는 분이면 연결 대상.
+function sameName(name) {
+  const n = norm(name);
+  return n ? liveGuests().filter((g) => norm(g.name) === n) : [];
+}
+
 function checkDup() {
-  const name = norm($('f-name').value);
   const box = $('dup-warn');
-  if (!name) { box.hidden = true; return; }
-  const same = liveGuests().filter((g) => norm(g.name) === name);
+  const same = sameName($('f-name').value);
   if (!same.length) { box.hidden = true; return; }
+  const flag = state.mode;
+  const other = MODE_LABEL[flag === 'env' ? 'book' : 'env'];
+  const linkable = same.filter((g) => !g[flag]);
   box.replaceChildren();
-  box.append(el('b', null, `같은 이름이 ${same.length}건 있어요 (중복 확인)`));
-  for (const g of same.slice(0, 3)) {
-    box.append(el('div', null,
-      `#${state.numbers.get(g.id)} ${g.name} · ${shortWon(g.amount)} · ${sideLabel(g.side)}${g.relation ? ' · ' + g.relation : ''} (${g.by || '익명'} ${timeStr(g.createdAt)})`));
+  if (linkable.length === 1) {
+    box.append(el('b', null, `${other}에 같은 이름이 있어요 → 등록하면 한 분으로 연결합니다`));
+  } else if (linkable.length > 1) {
+    box.append(el('b', null, `같은 이름이 ${linkable.length}명 있어요. 어느 분인지 눌러 주세요`));
+  } else {
+    box.append(el('b', null, `같은 이름이 이미 ${MODE_LABEL[flag]}로 등록돼 있어요 (중복인지 확인)`));
+  }
+  for (const g of same.slice(0, 5)) {
+    if (linkable.length > 1 && !g[flag]) {
+      const b = el('button', 'btn small link-btn', guestSummary(g) + '  ← 이 분');
+      b.type = 'button';
+      b.onclick = () => doEntry(g.id);
+      box.append(b);
+    } else {
+      box.append(el('div', null, guestSummary(g)));
+    }
+  }
+  if (linkable.length) {
+    const b = el('button', 'btn small', '다른 사람이에요 (새로 등록)');
+    b.type = 'button';
+    b.onclick = () => doEntry('new');
+    box.append(b);
   }
   box.hidden = false;
 }
 
 function submitEntry(e) {
   e.preventDefault();
-  // 이름칸에서 엔터(일부 안드로이드 키보드)로 제출되면 저장하지 말고 금액칸으로.
-  if (!e.submitter && document.activeElement === $('f-name') && $('f-amount').value === '') {
+  // 봉투 등록 중 이름칸에서 엔터(일부 안드로이드 키보드)로 제출되면 저장하지 말고 금액칸으로.
+  if (state.mode === 'env' && !e.submitter && document.activeElement === $('f-name') && $('f-amount').value === '') {
     $('f-amount').focus();
     return;
   }
+  doEntry(null);
+}
+
+// target: null = 자동(반대쪽에 같은 이름이 한 분이면 연결), 'new' = 새로 등록, 그 밖 = 연결할 기록 id
+function doEntry(target) {
   const name = str($('f-name').value, 40);
   if (!name) { $('f-name').focus(); return; }
-  let amount = parseAmount($('f-amount').value);
-  if (Number.isNaN(amount)) { toast('금액을 숫자로 입력하세요 (예: 5 = 5만원)'); $('f-amount').focus(); return; }
-  if (amount === null) amount = 0;
-  const now = Date.now();
-  const r = commit({
-    id: 'g' + randomId(), t: 'g', name, amount: state.kind === 'book' ? 0 : amount, side: state.side, kind: state.kind,
-    relation: str($('f-relation').value, 160), memo: '',
-    by: getNick() || '익명', deleted: false, createdAt: now,
-  });
+  const env = state.mode === 'env';
+  let amount = 0;
+  if (env) {
+    amount = parseAmount($('f-amount').value);
+    if (Number.isNaN(amount)) { toast('금액을 숫자로 입력하세요 (예: 5 = 5만원)'); $('f-amount').focus(); return; }
+    if (amount === null) amount = 0;
+  }
+  const rel = str($('f-relation').value, 160);
+  if (target === null) {
+    const linkable = sameName(name).filter((g) => !g[state.mode]);
+    if (linkable.length === 1) target = linkable[0].id;
+    else if (linkable.length > 1) { checkDup(); toast('같은 이름이 여러 명이에요. 위에서 어느 분인지 골라 주세요'); return; }
+    else target = 'new';
+  }
+
+  let r;
+  let before = null;
+  if (target !== 'new') {
+    const g = state.guests.get(target);
+    if (!g || g.deleted) { toast('연결할 기록을 찾지 못했습니다. 다시 시도하세요'); return; }
+    before = { env: g.env, book: g.book, amount: g.amount, side: g.side, relation: g.relation };
+    const relation = !rel || norm(g.relation).includes(norm(rel)) ? g.relation : str([g.relation, rel].filter(Boolean).join(' / '), 160);
+    r = commit({
+      ...g, [state.mode]: true, relation,
+      ...(env ? { amount, side: state.side || g.side } : {}),
+    });
+  } else {
+    r = commit({
+      id: 'g' + randomId(), t: 'g', name, amount, side: env ? state.side : '',
+      env, book: !env, relation: rel, memo: '',
+      by: getNick() || '익명', deleted: false, createdAt: Date.now(),
+    });
+  }
   if (!r) return;
+
   $('f-name').value = '';
   $('f-amount').value = '';
-  state.kind = 'both';
-  renderKindChips();
   $('f-relation').value = '';
   state.side = '';
   markSideChips();
@@ -535,10 +615,19 @@ function submitEntry(e) {
   renderAmountChips();
   checkDup();
   $('f-name').focus();
-  const what = r.kind === 'book' ? '방명록' : shortWon(r.amount);
-  toast([`${r.name} · ${what}`, '등록 완료' + (r.side ? ' → ' + sideLabel(r.side) : '')], '취소', () => {
+
+  const top = `${r.name} · ${r.env ? shortWon(r.amount) : '방명록'}`;
+  const bottom = before
+    ? '봉투 ✓ 방명록 ✓ 연결 완료'
+    : (env ? '봉투' : '방명록') + ' 등록 완료' + (r.side ? ' → ' + sideLabel(r.side) : '');
+  toast([top, bottom], '취소', () => {
     const cur = state.guests.get(r.id);
-    if (cur && !cur.deleted && commit({ ...cur, deleted: true })) toast(`${cur.name} 등록을 취소했습니다 (명부 › 휴지통에서 되살릴 수 있음)`);
+    if (!cur) return;
+    if (before) {
+      if (commit({ ...cur, ...before })) toast(`${cur.name} 연결을 취소했습니다`);
+    } else if (!cur.deleted && commit({ ...cur, deleted: true })) {
+      toast(`${cur.name} 등록을 취소했습니다 (명부 › 휴지통에서 되살릴 수 있음)`);
+    }
   });
 }
 
@@ -697,7 +786,11 @@ function saveEdit(e) {
     patch.amount = amount === null ? 0 : amount;
   }
   if (now.side !== start.side) patch.side = now.side;
-  if (now.kind !== start.kind) { patch.kind = now.kind; if (now.kind === 'book') patch.amount = 0; }
+  if (now.kind !== start.kind) {
+    patch.env = now.kind !== 'book';
+    patch.book = now.kind !== 'env';
+    if (now.kind === 'book') patch.amount = 0;
+  }
   if (now.relation !== start.relation) patch.relation = str(now.relation, 160);
   $('edit-dialog').close();
   if (!Object.keys(patch).length) return;
@@ -792,6 +885,7 @@ function renderSummary() {
     renderList();
   });
   renderSideLists();
+  renderKakao();
 
   const byAmt = new Map();
   for (const g of list) byAmt.set(g.amount, (byAmt.get(g.amount) || 0) + 1);
@@ -848,6 +942,75 @@ function renderSideLists() {
     det.append(ul);
     box.append(det);
   }
+}
+
+// ---------- 카톡용 글 ----------
+function kakaoAmount(g) {
+  if (!g.env) return '';
+  if (!g.amount) return ' (금액 없음)';
+  return ' ' + (g.amount % 10000 === 0 ? (g.amount / 10000).toLocaleString('ko-KR') + '만' : won(g.amount));
+}
+
+function kakaoText(scope) {
+  const all = liveGuests();
+  const groups = groupsBySide()
+    .filter((grp) => scope === '__all' || grp.key === scope)
+    .map((grp) => ({ ...grp, guests: [...grp.guests].sort((a, b) => a.name.localeCompare(b.name, 'ko')) }));
+  const list = groups.flatMap((grp) => grp.guests);
+  const total = list.reduce((s, g) => s + g.amount, 0);
+  const env = list.filter((g) => g.env).length;
+  const book = list.filter((g) => g.book).length;
+  const both = list.filter((g) => g.env && g.book).length;
+  const lines = [];
+  lines.push(`[${state.meta?.title || '부의록'}]`);
+  if (scope !== '__all') lines.push(`받는 분: ${sideLabel(scope)}`);
+  lines.push(`${timeStr(Date.now())} 기준 · ${list.length}명 · 부의금 ${won(total)}`);
+  lines.push(`봉투 ${env} · 방명록 ${book} (둘 다 ${both})`);
+  for (const grp of groups) {
+    lines.push('');
+    const head = grp.key ? grp.label : '받는 분 모름';
+    lines.push(`■ ${head} · ${grp.guests.length}명 · ${won(grp.sum)}`);
+    grp.guests.forEach((g, i) => {
+      let line = `${i + 1}. ${g.name}${kakaoAmount(g)}`;
+      if (g.relation) line += ` · ${g.relation}`;
+      if (!g.book) line += ' (봉투만)';
+      else if (!g.env) line += ' (방명록만)';
+      lines.push(line);
+    });
+  }
+  if (!all.length) lines.push('', '아직 등록된 분이 없습니다.');
+  return lines.join('\n');
+}
+
+function renderKakao() {
+  const sel = $('kakao-scope');
+  const opts = [['__all', '전체 명부'], ...groupsBySide().map((grp) => [grp.key, (grp.key ? grp.label : '받는 분 모름') + ` (${grp.guests.length}명)`])];
+  const key = JSON.stringify(opts);
+  if (sel.dataset.key !== key) {
+    const prev = sel.value || '__all';
+    sel.dataset.key = key;
+    sel.replaceChildren(...opts.map(([v, l]) => { const o = el('option', null, l); o.value = v; return o; }));
+    sel.value = opts.some(([v]) => v === prev) ? prev : '__all';
+  }
+  $('kakao-preview').textContent = kakaoText(sel.value);
+}
+
+async function copyKakao() {
+  const text = kakaoText($('kakao-scope').value);
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    const ta = el('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.append(ta);
+    ta.select();
+    document.execCommand('copy');
+    ta.remove();
+  }
+  toast(['카톡용 명부를 복사했습니다', '카톡 대화방에 붙여넣기 하세요']);
 }
 
 function sortedForExport() {
@@ -1173,7 +1336,7 @@ async function wipeAll() {
   for (const r of allRecords()) {
     if (r.t === 'm') commit({ id: '_meta', t: 'm', title: '' });
     else if (r.t === 's') commit({ id: r.id, t: 's', label: '', deleted: true, createdAt: r.createdAt });
-    else commit({ id: r.id, t: 'g', name: '', amount: 0, side: '', relation: '', memo: '', by: '', deleted: true, createdAt: r.createdAt });
+    else commit({ id: r.id, t: 'g', name: '', amount: 0, side: '', relation: '', memo: '', by: '', env: true, book: false, deleted: true, createdAt: r.createdAt });
   }
   toast('지우는 중입니다. 화면 위 표시가 "저장됨"이 될 때까지 이 창을 닫지 마세요.');
 }
@@ -1189,7 +1352,10 @@ function bind() {
   $('entry-form').addEventListener('submit', submitEntry);
   $('f-name').addEventListener('input', checkDup);
   $('f-name').addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) { e.preventDefault(); $('f-amount').focus(); }
+    if (e.key === 'Enter' && !e.isComposing && e.keyCode !== 229) {
+      e.preventDefault();
+      if (state.mode === 'book') doEntry(null); else $('f-amount').focus();
+    }
   });
   $('f-amount').addEventListener('input', () => { updateAmountPreview(); renderAmountChips(); });
 
@@ -1212,6 +1378,8 @@ function bind() {
   $('btn-nick').onclick = () => askNick(true);
 
   $('btn-csv').onclick = exportCsv;
+  $('btn-kakao').onclick = copyKakao;
+  $('kakao-scope').onchange = renderKakao;
   $('btn-csv-side').onclick = exportCsvBySide;
   $('btn-print-side').onclick = printBySide;
   $('btn-backup').onclick = exportBackup;

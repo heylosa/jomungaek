@@ -289,6 +289,21 @@ input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 1p
 .entry .dup { margin: 0; }
 .entry #btn-save { min-height: 50px; }
 .chips#side-chips { flex-direction: column; align-items: flex-start; }
+.seg { grid-template-columns: repeat(2, 1fr); }
+.seg .chip { font-size: 15px; min-height: 42px; }
+.row-sub { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: center; }
+.tag { font-size: 12px; font-weight: 700; padding: 1px 7px; border-radius: 6px; border: 1px solid var(--line); white-space: nowrap; }
+.tag.env { background: var(--chip-on); color: var(--chip-on-text); border-color: var(--chip-on); }
+.tag.book { background: var(--chip); }
+.dup { display: flex; flex-direction: column; gap: 6px; }
+.dup .btn { justify-content: flex-start; text-align: left; white-space: normal; min-height: 36px; }
+.dup .link-btn { font-weight: 600; }
+.kakao { display: flex; flex-direction: column; gap: 8px; }
+.kakao-preview {
+  margin: 0; max-height: 260px; overflow: auto; white-space: pre-wrap; word-break: break-all;
+  font-family: inherit; font-size: 13px; line-height: 1.55;
+  background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px;
+}
 .chip-group { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
 .chip-group-label { font-size: 12px; color: var(--muted); font-weight: 700; min-width: 40px; }
 .setup { display: flex; flex-direction: column; gap: 10px; border: 2px solid var(--accent); }
