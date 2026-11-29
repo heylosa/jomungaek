@@ -342,8 +342,17 @@ function computeNumbers() {
   state.numbers = new Map(all.map((g, i) => [g.id, i + 1]));
 }
 
+// 같은 이름이 둘 이상이면(동명이인) 그때만 날짜를 붙여 구분한다.
+let nameCount = new Map();
+function countNames() {
+  nameCount = new Map();
+  for (const g of liveGuests()) { const n = norm(g.name); nameCount.set(n, (nameCount.get(n) || 0) + 1); }
+}
+const isNamesake = (g) => !!g.day && (nameCount.get(norm(g.name)) || 0) > 1;
+
 function renderAll() {
   computeNumbers();
+  countNames();
   const title = state.meta?.title || '조문객 부의록';
   $('room-title').textContent = title;
   document.title = title;
@@ -531,7 +540,7 @@ function guestRow(g, opts = {}) {
   // 봉투 ✓ / 방명록 ✓ 표시
   if (g.env) sub.append(el('span', 'tag env', '봉투 ✓'));
   if (g.book) sub.append(el('span', 'tag book', '방명록 ✓'));
-  if (g.day) sub.append(el('span', 'tag day', dayLabel(g.day)));
+  if (isNamesake(g)) sub.append(el('span', 'tag day', dayLabel(g.day)));
   const bits = [];
   if (g.side) bits.push(sideLabel(g.side));
   if (g.relation) bits.push(g.relation);
@@ -1275,7 +1284,7 @@ function kakaoText(scope) {
     if (grp.key) lines.push(`■ ${grp.label} · ${grp.guests.length}명 · ${won(grp.sum)}`);
     grp.guests.forEach((g, i) => {
       // 카톡에는 '이름' 또는 '이름 금액'만 (구분·메모 없이)
-      lines.push(`${i + 1}. ${g.name}${kakaoAmount(g)}`);
+      lines.push(`${i + 1}. ${g.name}${isNamesake(g) ? `(${dayLabel(g.day)})` : ''}${kakaoAmount(g)}`);
     });
   }
   if (!all.length) lines.push('', '아직 등록된 분이 없습니다.');
