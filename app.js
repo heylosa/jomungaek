@@ -146,6 +146,14 @@ function sanitize(r) {
   if (r.t === 's') {
     return { id, t: 's', label: str(r.label, 30), grp: str(r.grp, 10), deleted: r.deleted === true, createdAt, updatedAt };
   }
+  if (r.t === 'i') {
+    return { id, t: 'i', label: str(r.label, 20), deleted: r.deleted === true, createdAt, updatedAt };
+  }
+  if (r.t === 'c') {
+    const ok = (v) => typeof v === 'string' && /^[A-Za-z0-9_-]{1,40}$/.test(v);
+    if (!ok(r.person) || !ok(r.item)) return null;
+    return { id, t: 'c', person: r.person, item: r.item, on: r.on === true, by: str(r.by, 20), createdAt, updatedAt };
+  }
   if (r.t === 'g') {
     let amount = Math.round(Number(r.amount));
     if (!Number.isFinite(amount) || amount < 0 || amount > 1e10) amount = 0;
@@ -170,6 +178,8 @@ const state = {
   meta: null,
   sides: new Map(),
   guests: new Map(),
+  items: new Map(),   // 체크리스트 항목
+  checks: new Map(),  // 체크(사람×항목)
   numbers: new Map(),
   side: '',
   filterSide: '__all',
@@ -185,15 +195,17 @@ const state = {
 
 function getRec(id) {
   if (id === '_meta') return state.meta;
-  return state.guests.get(id) || state.sides.get(id) || null;
+  return state.guests.get(id) || state.sides.get(id) || state.items.get(id) || state.checks.get(id) || null;
 }
 function putRec(r) {
   if (r.t === 'm') state.meta = r;
   else if (r.t === 's') state.sides.set(r.id, r);
+  else if (r.t === 'i') state.items.set(r.id, r);
+  else if (r.t === 'c') state.checks.set(r.id, r);
   else state.guests.set(r.id, r);
 }
 function allRecords() {
-  const out = [...state.sides.values(), ...state.guests.values()];
+  const out = [...state.sides.values(), ...state.guests.values(), ...state.items.values(), ...state.checks.values()];
   if (state.meta) out.unshift(state.meta);
   return out;
 }
@@ -334,6 +346,7 @@ function renderAll() {
   renderList();
   renderSummary();
   renderShareAdmin();
+  renderChecklist();
   renderStatus();
   checkDup();
 }
@@ -966,6 +979,93 @@ function renderSideLists() {
   }
 }
 
+// ---------- 체크리스트 ----------
+function activeItems() {
+  return [...state.items.values()].filter((i) => !i.deleted && i.label)
+    .sort((a, b) => a.createdAt - b.createdAt || (a.id < b.id ? -1 : 1));
+}
+const checkId = (person, item) => 'k' + person + item;
+function isChecked(person, item) {
+  const c = state.checks.get(checkId(person, item));
+  return !!(c && c.on);
+}
+
+function toggleCheck(person, item) {
+  const id = checkId(person, item);
+  const cur = state.checks.get(id);
+  commit({ id, t: 'c', person, item, on: !(cur && cur.on), by: getNick() || '익명', createdAt: cur ? cur.createdAt : Date.now() });
+}
+
+function renderChecklist() {
+  const people = activeSides();
+  const items = activeItems();
+  const table = $('check-table');
+  const key = JSON.stringify([people.map((p) => [p.id, p.label, p.grp]), items.map((i) => [i.id, i.label])]);
+  if (table.dataset.key !== key) {
+    table.dataset.key = key;
+    table.replaceChildren();
+    const thead = el('thead');
+    const hr = el('tr');
+    hr.append(el('th', null, '이름'));
+    for (const it of items) {
+      const th = el('th', 'ck-col');
+      const lab = el('div', 'ck-label', it.label);
+      const cnt = el('div', 'ck-count');
+      cnt.dataset.item = it.id;
+      const del = el('button', 'ck-del', '✕');
+      del.type = 'button';
+      del.title = it.label + ' 항목 지우기';
+      del.onclick = () => {
+        if (!confirm(`'${it.label}' 항목을 지울까요?`)) return;
+        commit({ ...it, deleted: true });
+      };
+      th.append(lab, cnt, del);
+      hr.append(th);
+    }
+    thead.append(hr);
+    const tbody = el('tbody');
+    let lastGrp = null;
+    for (const p of people) {
+      const grp = p.grp || '기타';
+      if (grp !== lastGrp) {
+        lastGrp = grp;
+        const gr = el('tr', 'ck-grp');
+        const td = el('td', null, grp);
+        td.colSpan = items.length + 1;
+        gr.append(td);
+        tbody.append(gr);
+      }
+      const tr = el('tr');
+      tr.append(el('td', 'ck-name', p.label));
+      for (const it of items) {
+        const td = el('td', 'ck-cell');
+        const b = el('button', 'ck-box');
+        b.type = 'button';
+        b.dataset.person = p.id;
+        b.dataset.item = it.id;
+        b.setAttribute('aria-label', `${p.label} ${it.label}`);
+        b.onclick = () => toggleCheck(p.id, it.id);
+        td.append(b);
+        tr.append(td);
+      }
+      tbody.append(tr);
+    }
+    table.append(thead, tbody);
+  }
+  // 체크 표시와 개수만 그 자리에서 바꾼다(누르는 중에 버튼이 바뀌지 않게).
+  for (const b of table.querySelectorAll('.ck-box')) {
+    const on = isChecked(b.dataset.person, b.dataset.item);
+    b.classList.toggle('on', on);
+    b.textContent = on ? '✓' : '';
+    b.setAttribute('aria-pressed', on ? 'true' : 'false');
+  }
+  for (const c of table.querySelectorAll('.ck-count')) {
+    const n = people.filter((p) => isChecked(p.id, c.dataset.item)).length;
+    c.textContent = `${n}/${people.length}`;
+  }
+  $('check-empty').hidden = people.length > 0;
+}
+
 // ---------- 카톡용 글 ----------
 function kakaoAmount(g) {
   if (!g.env) return '';
@@ -1280,6 +1380,8 @@ async function openRoom(secret) {
   state.room = room;
   loadLocal(room.pk);
   if (secret === FIXED_SECRET) seedDefaults();
+  // 체크리스트 기본 항목: 상복 대여 (모든 기기가 같은 id·시각)
+  if (!getRec('it01')) putRec(sanitize({ id: 'it01', t: 'i', label: '상복 대여', deleted: false, createdAt: SEED_TIME, updatedAt: SEED_TIME }));
   state.side = ''; // 봉투에 받는 분이 없는 경우가 대부분이라 늘 '모름'으로 시작
   $('home').hidden = true;
   $('app').hidden = false;
@@ -1389,6 +1491,14 @@ function bind() {
 
   $('btn-csv').onclick = exportCsv;
   $('btn-kakao').onclick = copyKakao;
+  $('check-add-form').addEventListener('submit', (e) => {
+    e.preventDefault();
+    const label = str($('check-add').value, 20);
+    if (!label) return;
+    if (activeItems().some((i) => norm(i.label) === norm(label))) { toast('이미 있는 항목입니다'); return; }
+    commit({ id: 'i' + randomId(), t: 'i', label, deleted: false, createdAt: Date.now() });
+    $('check-add').value = '';
+  });
   $('sort-name').onclick = () => setSort(state.sort === 'name' ? 'nameDesc' : 'name');
   $('sort-amount').onclick = () => setSort(state.sort === 'amount' ? 'amountAsc' : 'amount');
   $('kakao-scope').onchange = renderKakao;

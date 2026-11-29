@@ -46,6 +46,7 @@
     <button type="button" class="tab active" data-tab="entry">입력</button>
     <button type="button" class="tab" data-tab="list">명부 <span id="tab-count" class="badge">0</span></button>
     <button type="button" class="tab" data-tab="summary">합계</button>
+    <button type="button" class="tab" data-tab="check">체크</button>
     <button type="button" class="tab" data-tab="share">공유</button>
   </nav>
 
@@ -145,6 +146,21 @@
           <button class="btn" id="btn-print" type="button">인쇄 · 전체 명부</button>
         </div>
         <p class="muted small">카카오톡 안에서 열었다면 파일 저장이 안 될 수 있어요. 오른쪽 위 ⋮ 메뉴 → '다른 브라우저로 열기' 후 저장하세요.</p>
+      </div>
+    </section>
+
+    <!-- 체크리스트 -->
+    <section class="pane" id="pane-check">
+      <div class="card checklist">
+        <h3>체크리스트 <span class="muted small">(누르면 체크 · 모두에게 바로 보임)</span></h3>
+        <p id="check-empty" class="muted" hidden>받는 분(가족) 목록이 없습니다. 공유 탭에서 추가하세요.</p>
+        <div class="check-scroll">
+          <table class="check-table" id="check-table"></table>
+        </div>
+        <form id="check-add-form" class="inline-form" autocomplete="off">
+          <input id="check-add" maxlength="20" placeholder="체크 항목 추가 (예: 완장, 식권)">
+          <button class="btn" type="submit">추가</button>
+        </form>
       </div>
     </section>
 

@@ -1,4 +1,4 @@
-:root {
+﻿:root {
   --bg: #f4f4f2;
   --card: #ffffff;
   --text: #1f2328;
@@ -140,7 +140,7 @@ input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 1p
 
 .tabs {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 6;
-  display: grid; grid-template-columns: repeat(4, 1fr);
+  display: grid; grid-template-columns: repeat(5, 1fr);
   background: var(--card);
   border-top: 1px solid var(--line);
   padding-bottom: env(safe-area-inset-bottom);
@@ -304,6 +304,24 @@ input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 1p
   padding: 6px 12px; min-height: 36px; font-weight: 700; font-size: 14px; color: var(--muted); cursor: pointer;
 }
 .sort-btn.on { color: var(--text); border-color: var(--text); }
+/* 체크리스트 */
+.checklist { display: flex; flex-direction: column; gap: 10px; }
+.check-scroll { overflow-x: auto; }
+.check-table { border-collapse: collapse; width: 100%; font-size: 15px; }
+.check-table th, .check-table td { border-bottom: 1px solid var(--line); padding: 4px 6px; text-align: left; }
+.check-table th { font-size: 13px; color: var(--muted); vertical-align: bottom; }
+.check-table th.ck-col { text-align: center; min-width: 76px; position: relative; padding-right: 18px; }
+.ck-label { color: var(--text); font-weight: 700; white-space: nowrap; }
+.ck-count { font-size: 12px; }
+.ck-del { position: absolute; top: 2px; right: 0; border: 0; background: transparent; color: var(--muted); font-size: 12px; cursor: pointer; padding: 2px 4px; }
+.ck-grp td { font-size: 12px; font-weight: 700; color: var(--muted); padding-top: 12px; border-bottom: 0; }
+.ck-name { font-weight: 600; white-space: nowrap; }
+.ck-cell { text-align: center !important; }
+.ck-box {
+  width: 40px; height: 34px; border-radius: 8px; border: 1.5px solid var(--line);
+  background: var(--card); font-size: 18px; font-weight: 800; cursor: pointer; color: var(--chip-on-text);
+}
+.ck-box.on { background: var(--chip-on); border-color: var(--chip-on); }
 .kakao { display: flex; flex-direction: column; gap: 8px; }
 .kakao-preview {
   margin: 0; max-height: 260px; overflow: auto; white-space: pre-wrap; word-break: break-all;
@@ -336,7 +354,7 @@ input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 1p
   }
   .tab.active { box-shadow: inset 0 -3px 0 var(--accent); }
   .tab[data-tab="list"] { display: none; }
-  .tabs { grid-template-columns: repeat(3, 1fr); }
+  .tabs { grid-template-columns: repeat(4, 1fr); }
   .panes { display: grid; grid-template-columns: 420px 1fr; gap: 16px; align-items: start; }
   .pane.active { grid-column: 1 / -1; }
   #pane-entry.active { grid-column: 1; display: block; }
