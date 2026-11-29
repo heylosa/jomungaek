@@ -46,6 +46,7 @@
     <button type="button" class="tab active" data-tab="entry">입력</button>
     <button type="button" class="tab" data-tab="list">명부 <span id="tab-count" class="badge">0</span></button>
     <button type="button" class="tab" data-tab="summary">합계</button>
+    <button type="button" class="tab" data-tab="expense">지출</button>
     <button type="button" class="tab" data-tab="check">체크</button>
     <button type="button" class="tab" data-tab="share">공유</button>
   </nav>
@@ -185,6 +186,31 @@
       </div>
     </section>
 
+    <!-- 지출 -->
+    <section class="pane" id="pane-expense">
+      <div class="card stats" id="x-stats"></div>
+      <form id="x-form" class="card x-form" autocomplete="off">
+        <h3>지출 추가</h3>
+        <label class="field"><span class="label">내용</span><input id="x-item" maxlength="40" placeholder="예: 장례식장, 식대, 답례품"></label>
+        <label class="field"><span class="label">금액 <span class="muted">(5 = 5만원, 1234000 = 원 그대로)</span></span><input id="x-amount" inputmode="decimal" placeholder="예: 150 또는 1500000"><span id="x-amount-preview" class="muted small"></span></label>
+        <label class="field"><span class="label">메모 <span class="muted">(선택: 누가 냈는지, 카드/현금 등)</span></span><input id="x-memo" maxlength="100"></label>
+        <button class="btn primary big" type="submit">지출 추가</button>
+      </form>
+      <div class="card">
+        <h3>지출 내역 <span class="muted small" id="x-count"></span></h3>
+        <p id="x-empty" class="muted">아직 지출이 없습니다.</p>
+        <ul class="rows" id="x-list"></ul>
+      </div>
+      <div class="card kakao">
+        <h3>지출 보내기 · 저장</h3>
+        <pre id="x-preview" class="kakao-preview"></pre>
+        <div class="btn-col">
+          <button class="btn primary big" id="btn-x-kakao" type="button">카톡용 지출 내역 복사</button>
+          <button class="btn" id="btn-x-csv" type="button">엑셀 저장 · 지출 내역</button>
+        </div>
+      </div>
+    </section>
+
     <!-- 체크리스트 -->
     <section class="pane" id="pane-check">
       <div class="card checklist">
@@ -251,6 +277,23 @@
       <button class="btn danger" type="button" id="e-delete">삭제</button>
       <span class="spacer"></span>
       <button class="btn" type="button" id="e-cancel">취소</button>
+      <button class="btn primary" type="submit">저장</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- 지출 수정 창 -->
+<dialog id="x-dialog" class="dialog">
+  <form id="x-edit-form" method="dialog" autocomplete="off">
+    <h3>지출 수정</h3>
+    <label class="field"><span class="label">내용</span><input id="xe-item" maxlength="40" required></label>
+    <label class="field"><span class="label">금액</span><input id="xe-amount" inputmode="decimal"><span id="xe-amount-preview" class="muted small"></span></label>
+    <label class="field"><span class="label">메모</span><input id="xe-memo" maxlength="100"></label>
+    <p class="muted small" id="xe-info"></p>
+    <div class="dialog-actions">
+      <button class="btn danger" type="button" id="xe-delete">삭제</button>
+      <span class="spacer"></span>
+      <button class="btn" type="button" id="xe-cancel">취소</button>
       <button class="btn primary" type="submit">저장</button>
     </div>
   </form>

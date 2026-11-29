@@ -158,6 +158,12 @@ function sanitize(r) {
     if (!ok(r.person) || !ok(r.item)) return null;
     return { id, t: 'c', person: r.person, item: r.item, on: r.on === true, by: str(r.by, 20), createdAt, updatedAt };
   }
+  if (r.t === 'x') {
+    // 지출: 내용 · 금액 · 메모
+    let amount = Math.round(Number(r.amount));
+    if (!Number.isFinite(amount) || amount < 0 || amount > 1e10) amount = 0;
+    return { id, t: 'x', item: str(r.item, 40), amount, memo: str(r.memo, 100), by: str(r.by, 20), deleted: r.deleted === true, createdAt, updatedAt };
+  }
   if (r.t === 'g') {
     let amount = Math.round(Number(r.amount));
     if (!Number.isFinite(amount) || amount < 0 || amount > 1e10) amount = 0;
@@ -185,6 +191,7 @@ const state = {
   guests: new Map(),
   items: new Map(),   // 체크리스트 항목
   checks: new Map(),  // 체크(사람×항목)
+  expenses: new Map(), // 지출
   numbers: new Map(),
   side: '',
   filterSide: '__all',
@@ -208,17 +215,18 @@ const state = {
 
 function getRec(id) {
   if (id === '_meta') return state.meta;
-  return state.guests.get(id) || state.sides.get(id) || state.items.get(id) || state.checks.get(id) || null;
+  return state.guests.get(id) || state.sides.get(id) || state.items.get(id) || state.checks.get(id) || state.expenses.get(id) || null;
 }
 function putRec(r) {
   if (r.t === 'm') state.meta = r;
   else if (r.t === 's') state.sides.set(r.id, r);
   else if (r.t === 'i') state.items.set(r.id, r);
   else if (r.t === 'c') state.checks.set(r.id, r);
+  else if (r.t === 'x') state.expenses.set(r.id, r);
   else state.guests.set(r.id, r);
 }
 function allRecords() {
-  const out = [...state.sides.values(), ...state.guests.values(), ...state.items.values(), ...state.checks.values()];
+  const out = [...state.sides.values(), ...state.guests.values(), ...state.items.values(), ...state.checks.values(), ...state.expenses.values()];
   if (state.meta) out.unshift(state.meta);
   return out;
 }
@@ -370,6 +378,7 @@ function renderAll() {
   renderSummary();
   renderShareAdmin();
   renderChecklist();
+  renderExpenses();
   renderStatus();
   checkDup();
 }
@@ -1030,6 +1039,8 @@ function renderSummary() {
     return d;
   };
   stats.append(stat('조문객', list.length + '명'), stat('봉투', env + '건'), stat('방명록', book + '명'), stat('부의금 합계', won(total)));
+  const spent = liveExpenses().reduce((s, x) => s + x.amount, 0);
+  if (spent) stats.append(stat('지출 합계', won(spent)), stat('남은 돈', won(total - spent)));
   const kinds = ['env', 'both', 'book'];
   const kindRows = kinds.map((k) => {
     const gs = list.filter((g) => g.kind === k);
@@ -1586,6 +1597,143 @@ function askNick(force) {
   setTimeout(() => $('nick-input').focus(), 50);
 }
 
+// ---------- 지출 ----------
+function liveExpenses() {
+  return [...state.expenses.values()].filter((x) => !x.deleted && x.item)
+    .sort((a, b) => a.createdAt - b.createdAt || (a.id < b.id ? -1 : 1));
+}
+function guestTotal() { return liveGuests().reduce((s, g) => s + g.amount, 0); }
+
+function renderExpenses() {
+  const xs = liveExpenses();
+  const income = guestTotal();
+  const spent = xs.reduce((s, x) => s + x.amount, 0);
+  const stats = $('x-stats');
+  stats.replaceChildren();
+  const stat = (label, value, cls) => {
+    const d = el('div', 'stat' + (cls ? ' ' + cls : ''));
+    d.append(el('div', 'stat-label', label), el('div', 'stat-value', value));
+    return d;
+  };
+  stats.append(stat('부의금', won(income)), stat('지출', won(spent)), stat('남은 돈', won(income - spent), 'wide'));
+  $('x-count').textContent = xs.length ? `${xs.length}건 · ${won(spent)}` : '';
+  $('x-empty').hidden = xs.length > 0;
+  $('x-list').replaceChildren(...xs.map((x, i) => {
+    const li = el('li', 'row');
+    li.tabIndex = 0;
+    li.setAttribute('role', 'button');
+    const main = el('div', 'row-main');
+    main.append(el('span', 'no', String(i + 1)), el('span', 'name', x.item), el('span', 'amt', shortWon(x.amount)));
+    li.append(main);
+    if (x.memo) li.append(el('div', 'row-sub', x.memo));
+    let meta = (x.by || '익명') + ' · ' + timeStr(x.createdAt);
+    if (state.sync && !state.sync.isAcked(x)) meta += ' · 전송 대기';
+    li.append(el('div', 'row-meta', meta));
+    const open = () => openExpense(x.id);
+    li.onclick = open;
+    li.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } };
+    return li;
+  }));
+  $('x-preview').textContent = expenseText();
+}
+
+function amountPreview(input, out) {
+  const a = parseAmount(input.value);
+  out.textContent = a == null ? '' : Number.isNaN(a) ? '금액을 다시 확인하세요' : '= ' + won(a);
+}
+
+function addExpense(e) {
+  e.preventDefault();
+  const item = str($('x-item').value, 40);
+  const amount = parseAmount($('x-amount').value);
+  if (!item) { toast('무엇에 쓴 돈인지 적어 주세요'); $('x-item').focus(); return; }
+  if (amount == null || Number.isNaN(amount) || amount <= 0) { toast('금액을 확인하세요'); $('x-amount').focus(); return; }
+  const r = commit({ id: 'x' + randomId(), t: 'x', item, amount, memo: str($('x-memo').value, 100), by: getNick() || '익명', deleted: false, createdAt: Date.now() });
+  if (!r) { toast('저장하지 못했습니다'); return; }
+  $('x-form').reset();
+  $('x-amount-preview').textContent = '';
+  toast(`지출 ${item} ${won(amount)} 추가`);
+  $('x-item').focus();
+}
+
+let editingExpense = null;
+function openExpense(id) {
+  const x = state.expenses.get(id);
+  if (!x) return;
+  editingExpense = id;
+  $('xe-item').value = x.item;
+  $('xe-amount').value = amountToInput(x.amount);
+  $('xe-memo').value = x.memo;
+  amountPreview($('xe-amount'), $('xe-amount-preview'));
+  $('xe-info').textContent = `${x.by || '익명'} · ${fullTime(x.createdAt)} 입력`;
+  $('x-dialog').showModal();
+}
+function saveExpense(e) {
+  e.preventDefault();
+  const x = state.expenses.get(editingExpense);
+  if (!x) { $('x-dialog').close(); return; }
+  const item = str($('xe-item').value, 40);
+  const amount = parseAmount($('xe-amount').value);
+  if (!item) { toast('내용을 적어 주세요'); return; }
+  if (amount == null || Number.isNaN(amount) || amount <= 0) { toast('금액을 확인하세요'); return; }
+  const memo = str($('xe-memo').value, 100);
+  $('x-dialog').close();
+  if (item === x.item && amount === x.amount && memo === x.memo) return;
+  commit({ ...x, item, amount, memo });
+  toast('지출을 고쳤습니다');
+}
+function deleteExpense() {
+  const x = state.expenses.get(editingExpense);
+  if (!x) return;
+  if (!confirm(`지출 '${x.item}' (${won(x.amount)})을 삭제할까요?`)) return;
+  $('x-dialog').close();
+  commit({ ...x, deleted: true });
+  toast(`${x.item} 삭제됨`, '되돌리기', () => {
+    const cur = state.expenses.get(x.id);
+    if (cur) commit({ ...cur, deleted: false });
+  });
+}
+
+function expenseText() {
+  const xs = liveExpenses();
+  const income = guestTotal();
+  const spent = xs.reduce((s, x) => s + x.amount, 0);
+  const lines = [`[${state.meta?.title || '부의록'} 지출]`, ''];
+  xs.forEach((x, i) => lines.push(`${i + 1}. ${x.item} ${won(x.amount)}${x.memo ? ' (' + x.memo + ')' : ''}`));
+  if (xs.length) lines.push('');
+  lines.push(`부의금 ${won(income)}`, `지출 ${won(spent)}`, `남은 돈 ${won(income - spent)}`);
+  return lines.join('\n');
+}
+async function copyExpense() {
+  const text = expenseText();
+  try {
+    await navigator.clipboard.writeText(text);
+  } catch {
+    const ta = el('textarea');
+    ta.value = text;
+    ta.setAttribute('readonly', '');
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.append(ta);
+    ta.select();
+    document.execCommand('copy');
+    ta.remove();
+  }
+  toast(['지출 내역을 복사했습니다', '카톡 대화방에 붙여넣기 하세요']);
+}
+function exportExpenseCsv() {
+  const xs = liveExpenses();
+  const income = guestTotal();
+  const spent = xs.reduce((s, x) => s + x.amount, 0);
+  const rows = [['번호', '내용', '금액(원)', '메모', '입력자', '입력 시각']];
+  xs.forEach((x, i) => rows.push([i + 1, x.item, x.amount, x.memo, x.by, fullTime(x.createdAt)]));
+  rows.push([], ['', '부의금 합계', income], ['', '지출 합계', spent], ['', '남은 돈', income - spent]);
+  const csv = '\ufeff' + rows.map((r) => r.map(csvCell).join(',')).join('\r\n') + '\r\n';
+  const d = new Date();
+  const stamp = `${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}`;
+  download(`${safeFileName(state.meta?.title)}_지출_${stamp}.csv`, 'text/csv;charset=utf-8', csv);
+}
+
 // ---------- 탭 ----------
 function showTab(name) {
   for (const t of document.querySelectorAll('.tab')) t.classList.toggle('active', t.dataset.tab === name);
@@ -1705,6 +1853,15 @@ function bind() {
   $('e-cancel').onclick = () => $('edit-dialog').close();
   $('e-amount').addEventListener('input', updateEditPreview);
   $('e-delete').onclick = deleteEdit;
+
+  $('x-form').addEventListener('submit', addExpense);
+  $('x-amount').addEventListener('input', () => amountPreview($('x-amount'), $('x-amount-preview')));
+  $('xe-amount').addEventListener('input', () => amountPreview($('xe-amount'), $('xe-amount-preview')));
+  $('x-edit-form').addEventListener('submit', saveExpense);
+  $('xe-cancel').onclick = () => $('x-dialog').close();
+  $('xe-delete').onclick = deleteExpense;
+  $('btn-x-kakao').onclick = copyExpense;
+  $('btn-x-csv').onclick = exportExpenseCsv;
 
   $('nick-form').addEventListener('submit', (e) => {
     e.preventDefault();

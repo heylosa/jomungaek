@@ -140,7 +140,7 @@ input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 1p
 
 .tabs {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 6;
-  display: grid; grid-template-columns: repeat(5, 1fr);
+  display: grid; grid-template-columns: repeat(6, 1fr);
   background: var(--card);
   border-top: 1px solid var(--line);
   padding-bottom: env(safe-area-inset-bottom);
@@ -402,3 +402,8 @@ input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 1p
 .seg.day-seg { grid-template-columns: repeat(3, 1fr); }
 .seg.day-seg .chip { min-height: 34px; font-size: 13px; }
 .tag.day { background: transparent; }
+
+/* 지출 */
+.tab { padding-left: 2px; padding-right: 2px; font-size: 15px; }
+.stat.wide { grid-column: 1 / -1; }
+.x-form { display: flex; flex-direction: column; gap: 10px; }
