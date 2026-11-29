@@ -381,3 +381,19 @@ input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 1p
 
 .tab { touch-action: manipulation; }
 .full-card { border: 2px dashed currentColor; }
+
+/* 받는 분 빠르게 지정 */
+.assign-open { width: 100%; }
+.assign-panel { display: flex; flex-direction: column; gap: 8px; }
+.assign-bar { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 10px; background: var(--chip-on); color: var(--chip-on-text); }
+.assign-bar .spacer { flex: 1; }
+.assign-arrow { font-weight: 700; }
+.assign-current { font-size: 16px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.assign-opt { display: flex; align-items: center; gap: 6px; }
+.assign-help { margin: 0; }
+.row.assign-row { cursor: pointer; }
+.row.assign-row.assigned { outline: 2px solid var(--chip-on); outline-offset: -2px; }
+.row.assign-row.assigned .name::after { content: ' ✓'; }
+.assign-opt input[type="checkbox"] { width: 20px; height: 20px; min-height: 0; padding: 0; margin: 0; flex: none; }
+.assign-bar .btn { background: var(--card); color: var(--text); border-color: transparent; }
+.assign-bar .btn.primary { background: var(--text); color: var(--card); }

@@ -94,6 +94,19 @@
       <div class="card list-tools">
         <input id="search" type="search" placeholder="이름·관계·메모 검색 (초성도 됨: ㅎㄱㄷ)" autocomplete="off">
         <div class="chips" id="filter-chips"></div>
+        <button type="button" class="btn assign-open" id="btn-assign">받는 분 빠르게 지정하기</button>
+        <div id="assign-panel" class="assign-panel" hidden>
+          <div class="assign-bar">
+            <span class="assign-arrow">→</span>
+            <b id="assign-current" class="assign-current">받는 분을 고르세요</b>
+            <button type="button" class="btn small" id="assign-change">바꾸기</button>
+            <span class="spacer"></span>
+            <button type="button" class="btn small primary" id="btn-assign-done">끝내기</button>
+          </div>
+          <div class="chips tight" id="assign-chips"></div>
+          <label class="assign-opt small"><input type="checkbox" id="assign-unknown" checked> 아직 '모름'인 분만 보기</label>
+          <p class="muted small assign-help">받는 분을 고른 뒤 아래 이름을 누르면 바로 지정됩니다. 잘못 눌렀으면 한 번 더 누르면 취소됩니다.</p>
+        </div>
         <div class="list-sum" id="list-sum"></div>
         <div class="sort-head" role="group" aria-label="정렬">
           <button type="button" id="sort-name" class="sort-btn">이름</button>

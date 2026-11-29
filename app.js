@@ -185,6 +185,12 @@ const state = {
   side: '',
   filterSide: '__all',
   search: '',
+  // 받는 분 빠르게 지정 (명부 탭)
+  assign: false,
+  assignSide: '',
+  assignPicking: true,
+  assignOnlyUnknown: true,
+  assignKeep: new Set(),
   sort: 'name', // 명부 기본: 이름 가나다순
   mode: LS.get(K_MODE, 'env') === 'book' ? 'book' : 'env',
   kindFilter: '',
@@ -509,6 +515,14 @@ function guestRow(g, opts = {}) {
   if (g.deleted) li.classList.add('deleted');
   meta.textContent = metaText;
   li.append(main, sub, meta);
+  if (state.assign && !g.deleted && !opts.latest) {
+    li.classList.add('assign-row');
+    if (state.assignSide && sideOf(g) === state.assignSide) li.classList.add('assigned');
+    const tap = () => assignTap(g.id);
+    li.onclick = tap;
+    li.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tap(); } };
+    return li;
+  }
   const open = () => openEdit(g.id);
   li.onclick = open;
   li.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); } };
@@ -522,7 +536,7 @@ function renderLatest() {
     ul.replaceChildren(el('li', 'empty', '아직 등록된 조문객이 없습니다.'));
     return;
   }
-  ul.replaceChildren(...list.map((g) => guestRow(g)));
+  ul.replaceChildren(...list.map((g) => guestRow(g, { latest: true })));
 }
 
 function guestSummary(g) {
@@ -645,6 +659,77 @@ function doEntry(target) {
   });
 }
 
+// ---------- 받는 분 빠르게 지정 ----------
+// 받는 분을 하나 골라 두고, 명부에서 이름을 누르면 팝업 없이 바로 지정된다. 다시 누르면 '모름'으로 되돌린다.
+function setAssign(on) {
+  state.assign = on;
+  state.assignKeep.clear();
+  if (on) {
+    state.filterSide = '__all';
+    state.assignPicking = !state.assignSide;
+  }
+  renderList();
+}
+
+function assignTap(id) {
+  const g = state.guests.get(id);
+  if (!g || g.deleted) return;
+  if (!state.assignSide) {
+    state.assignPicking = true;
+    renderAssign();
+    toast('먼저 위에서 받는 분을 고르세요');
+    return;
+  }
+  const to = sideOf(g) === state.assignSide ? '' : state.assignSide;
+  state.assignKeep.add(id);
+  commit({ ...g, side: to });
+  toast(to ? `${g.name} → ${sideLabel(to)}` : `${g.name} → 모름 (취소)`);
+}
+
+function renderAssign() {
+  $('btn-assign').hidden = state.assign || state.filterSide === '__trash';
+  $('assign-panel').hidden = !state.assign;
+  $('filter-chips').hidden = state.assign;
+  if (!state.assign) return;
+  const sides = activeSides();
+  if (state.assignSide && !sides.some((s) => s.id === state.assignSide)) state.assignSide = '';
+  const picking = state.assignPicking || !state.assignSide;
+  $('assign-chips').hidden = !picking;
+  $('assign-current').textContent = state.assignSide ? sideLabel(state.assignSide) : '받는 분을 고르세요';
+  $('assign-change').hidden = picking;
+  $('assign-unknown').checked = state.assignOnlyUnknown;
+  const box = $('assign-chips');
+  const key = JSON.stringify(sides.map((s) => [s.id, s.label, s.grp]));
+  if (box.dataset.key !== key) {
+    box.dataset.key = key;
+    box.replaceChildren();
+    const groups = new Map();
+    for (const s of sides) {
+      const g = s.grp || '기타';
+      if (!groups.has(g)) groups.set(g, []);
+      groups.get(g).push(s);
+    }
+    const order = [...SIDE_GROUP_ORDER.filter((g) => groups.has(g)), ...[...groups.keys()].filter((g) => !SIDE_GROUP_ORDER.includes(g))];
+    for (const g of order) {
+      const row = el('div', 'chip-group');
+      if (groups.size > 1) row.append(el('span', 'chip-group-label', g));
+      for (const s of groups.get(g)) {
+        const b = el('button', 'chip', s.label);
+        b.type = 'button';
+        b.dataset.side = s.id;
+        b.onclick = () => {
+          state.assignSide = s.id;
+          state.assignPicking = false;
+          renderList();
+        };
+        row.append(b);
+      }
+      box.append(row);
+    }
+  }
+  for (const b of box.querySelectorAll('button[data-side]')) b.classList.toggle('on', b.dataset.side === state.assignSide);
+}
+
 // ---------- 명부 탭 ----------
 function renderFilterChips() {
   const box = $('filter-chips');
@@ -722,14 +807,17 @@ function setSort(sort) {
 
 function renderList() {
   state.unackedKey = unackedKey(); // 이 상태로 그렸다는 표시
+  if (state.assign) state.filterSide = '__all';
   renderFilterChips();
   markSortHead();
   const q = state.search.trim();
   const trash = state.filterSide === '__trash';
   const base = trash
     ? [...state.guests.values()].filter((g) => g.deleted && g.name)
-    : liveGuests().filter((g) => (state.filterSide === '__all' || sideOf(g) === state.filterSide) && kindMatch(g, state.kindFilter));
+    : liveGuests().filter((g) => (state.filterSide === '__all' || sideOf(g) === state.filterSide) && kindMatch(g, state.kindFilter))
+      .filter((g) => !(state.assign && state.assignOnlyUnknown) || sideOf(g) === '' || state.assignKeep.has(g.id));
   const list = base.filter((g) => matches(g, q));
+  renderAssign();
   const no = (g) => state.numbers.get(g.id) || 0;
   const sorters = {
     new: (a, b) => b.createdAt - a.createdAt,
@@ -1541,6 +1629,10 @@ function bind() {
   $('f-amount').addEventListener('input', () => { updateAmountPreview(); renderAmountChips(); });
 
   $('search').addEventListener('input', (e) => { state.search = e.target.value; renderList(); });
+  $('btn-assign').onclick = () => setAssign(true);
+  $('btn-assign-done').onclick = () => setAssign(false);
+  $('assign-change').onclick = () => { state.assignPicking = true; renderAssign(); };
+  $('assign-unknown').onchange = (e) => { state.assignOnlyUnknown = e.target.checked; state.assignKeep.clear(); renderList(); };
 
   $('edit-form').addEventListener('submit', saveEdit);
   $('e-cancel').onclick = () => $('edit-dialog').close();
