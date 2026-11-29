@@ -634,7 +634,11 @@ function doEntry(target) {
 // ---------- 명부 탭 ----------
 function renderFilterChips() {
   const box = $('filter-chips');
-  const opts = [['__all', '전체'], ['', '모름'], ...activeSides().map((s) => [s.id, s.label]), ['__trash', '휴지통']];
+  // 받는 분 이름 버튼은 두지 않는다(봉투에 받는 분이 거의 없음). 합계 탭에서 누르면 그 분만 걸러 볼 수 있다.
+  const opts = [['__all', '전체'], ['__trash', '휴지통']];
+  if (state.filterSide !== '__all' && state.filterSide !== '__trash') {
+    opts.splice(1, 0, [state.filterSide, sideLabel(state.filterSide) + ' ✕']);
+  }
   if (!opts.some(([id]) => id === state.filterSide)) state.filterSide = '__all';
   // 바뀐 게 없으면 다시 만들지 않는다(누르는 중에 버튼이 바뀌어 터치가 씹히는 것 방지).
   const key = JSON.stringify([opts, state.filterSide, state.sort, state.kindFilter]);
@@ -644,7 +648,8 @@ function renderFilterChips() {
   for (const [id, label] of opts) {
     const b = el('button', 'chip' + (state.filterSide === id ? ' on' : '') + (id === '__trash' ? ' trash' : ''), label);
     b.type = 'button';
-    b.onclick = () => { state.filterSide = id; renderList(); };
+    // 이미 걸린 받는 분 버튼(✕)을 다시 누르면 전체로 돌아간다.
+    b.onclick = () => { state.filterSide = state.filterSide === id && id !== '__all' ? '__all' : id; renderList(); };
     box.append(b);
   }
   const sel = el('select', 'sort');
