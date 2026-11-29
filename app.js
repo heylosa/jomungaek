@@ -25,7 +25,8 @@ const FIXED_SECRET = 'LnzEWwT_YJBfHmGzkJh_LA';
 // 오늘 장부의 기본값. 모든 기기가 같은 id·같은 시각으로 넣으므로 동시에 열어도 겹치지 않고,
 // 누가 이름을 고치거나 지우면(더 늦은 시각) 그쪽이 이긴다.
 const DEFAULT_TITLE = '故 이용자 님 부의록';
-const KIND_LABEL = { both: '봉투+방명록', env: '봉투만', book: '방명록만' };
+// 구분은 세 가지뿐: 봉투 / 봉투/방명록 / 방명록
+const KIND_LABEL = { env: '봉투', both: '봉투/방명록', book: '방명록' };
 function flagsOf(r) {
   let env = typeof r.env === 'boolean' ? r.env : r.kind !== 'book';
   let book = typeof r.book === 'boolean' ? r.book : r.kind !== 'env';
@@ -676,7 +677,7 @@ function renderFilterChips() {
   sel.onchange = () => { state.sort = sel.value; renderList(); };
   const ks = el('select', 'sort');
   ks.setAttribute('aria-label', '구분');
-  for (const [v, l] of [['', '구분 전체'], ['both', '봉투+방명록'], ['env', '봉투만'], ['book', '방명록만'], ['hasEnv', '봉투 낸 분 전체'], ['hasBook', '방명록 쓴 분 전체']]) {
+  for (const [v, l] of [['', '구분 전체'], ['env', '봉투'], ['both', '봉투/방명록'], ['book', '방명록']]) {
     const o = el('option', null, l);
     o.value = v;
     ks.append(o);
@@ -888,7 +889,7 @@ function renderSummary() {
     return d;
   };
   stats.append(stat('조문객', list.length + '명'), stat('봉투', env + '건'), stat('방명록', book + '명'), stat('부의금 합계', won(total)));
-  const kinds = ['both', 'env', 'book'];
+  const kinds = ['env', 'both', 'book'];
   const kindRows = kinds.map((k) => {
     const gs = list.filter((g) => g.kind === k);
     return [KIND_LABEL[k], gs.length + '명', k === 'book' ? '-' : won(gs.reduce((s, g) => s + g.amount, 0))];
@@ -943,7 +944,7 @@ function renderSummary() {
 }
 
 // 받는 분(형제)별로 묶은 명단: [{ key, label, guests, sum }]
-// envOnly: 엑셀·인쇄·카톡 추출은 봉투 낸 분만(방명록만 쓴 분은 뺀다)
+// envOnly: 엑셀·인쇄·카톡 추출은 봉투 낸 분만(구분이 '방명록'인 분은 뺀다)
 function groupsBySide(envOnly = true) {
   const list = envOnly ? sortedForExport() : sortedGuests();
   const keys = [...activeSides().map((s) => s.id), ''];
@@ -982,15 +983,16 @@ function renderSideLists() {
   }
 }
 
-// 봉투 명단 / 방명록 명단 / 합친 명단 (화면 보기용, 가나다순)
+// 나눈 명단(봉투 / 봉투/방명록 / 방명록) + 합친 명단 (화면 보기용, 가나다순)
 function renderKindLists() {
   const box = $('kind-lists');
   box.replaceChildren();
   const all = sortedGuests();
   const lists = [
-    { key: '__env', label: '봉투 명단', guests: all.filter((g) => g.env), money: true, tags: false },
-    { key: '__book', label: '방명록 명단', guests: all.filter((g) => g.book), money: false, tags: false },
-    { key: '__both', label: '합친 명단', guests: all, money: true, tags: true },
+    { key: '__env', label: '봉투', guests: all.filter((g) => g.kind === 'env'), money: true, tags: false },
+    { key: '__envbook', label: '봉투/방명록', guests: all.filter((g) => g.kind === 'both'), money: true, tags: false },
+    { key: '__book', label: '방명록', guests: all.filter((g) => g.kind === 'book'), money: false, tags: false },
+    { key: '__all', label: '합친 명단', guests: all, money: true, tags: true },
   ];
   for (const L of lists) {
     const det = el('details', 'side-group');
@@ -1005,10 +1007,7 @@ function renderKindLists() {
     L.guests.forEach((g, i) => {
       const li = el('li');
       const who = el('span', 'sg-guest', `${i + 1}. ${g.name}` + (g.relation ? ` (${g.relation})` : ''));
-      if (L.tags) {
-        if (g.env) who.append(' ', el('span', 'tag env', '봉투'));
-        if (g.book) who.append(' ', el('span', 'tag book', '방명록'));
-      }
+      if (L.tags) who.append(' ', el('span', 'tag ' + (g.kind === 'book' ? 'book' : 'env'), KIND_LABEL[g.kind]));
       li.append(who);
       if (L.money) li.append(el('span', 'amt' + (g.env && g.amount ? '' : ' zero'), g.env ? shortWon(g.amount) : '-'));
       li.onclick = () => openEdit(g.id);
@@ -1125,10 +1124,8 @@ function kakaoText(scope) {
   if (scope !== '__all' && scope) lines.push(`받는 분: ${sideLabel(scope)}`);
   lines.push(`${timeStr(Date.now())} 기준 · ${list.length}명 · 부의금 ${won(total)}`);
   if (exportFull) {
-    const env = list.filter((g) => g.env).length;
-    const book = list.filter((g) => g.book).length;
-    const both = list.filter((g) => g.env && g.book).length;
-    lines.push(`봉투 ${env} · 방명록 ${book} (둘 다 ${both})`);
+    const n = (k) => list.filter((g) => g.kind === k).length;
+    lines.push(`봉투 ${n('env')} · 봉투/방명록 ${n('both')} · 방명록 ${n('book')}`);
   }
   // 받는 분을 모르는 분은 머리줄 없이 맨 앞에, 받는 분이 적힌 분만 ■ 묶음으로.
   for (const grp of [...groups].sort((x, y) => (x.key ? 1 : 0) - (y.key ? 1 : 0))) {
@@ -1138,8 +1135,7 @@ function kakaoText(scope) {
     grp.guests.forEach((g, i) => {
       let line = `${i + 1}. ${g.name}${kakaoAmount(g)}`;
       if (g.relation) line += ` · ${g.relation}`;
-      if (exportFull && !g.book) line += ' (봉투만)';
-      else if (exportFull && !g.env) line += ' (방명록만)';
+      if (exportFull) line += ` (${KIND_LABEL[g.kind]})`;
       lines.push(line);
     });
   }

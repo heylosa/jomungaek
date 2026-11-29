@@ -110,12 +110,12 @@
         <h3>받는 분별 <span class="muted small">(누르면 그 분 손님만 보기)</span></h3>
         <table class="table" id="by-side"></table>
       </div>
-      <div class="card">
+      <div class="card" hidden>
         <h3>봉투 · 방명록 구분 <span class="muted small">(누르면 해당 명단 보기)</span></h3>
         <table class="table" id="by-kind"></table>
       </div>
       <div class="card">
-        <h3>봉투 · 방명록 명단 <span class="muted small">(눌러서 펼치기)</span></h3>
+        <h3>봉투 · 봉투/방명록 · 방명록 명단 <span class="muted small">(눌러서 펼치기)</span></h3>
         <div id="kind-lists" class="side-lists"></div>
       </div>
       <div class="card">
@@ -132,7 +132,7 @@
       </div>
       <div class="card kakao full-card" id="full-card" hidden>
         <h3>숨은 화면 · 방명록 포함 추출</h3>
-        <p class="muted small">여기서 뽑을 때만 방명록에만 쓴 분과 봉투·방명록 구분이 들어갑니다.</p>
+        <p class="muted small">여기서 뽑을 때만 구분이 '방명록'인 분과 구분(봉투 · 봉투/방명록 · 방명록)이 들어갑니다.</p>
         <pre id="full-preview" class="kakao-preview"></pre>
         <div class="btn-col">
           <button class="btn primary big" id="btn-full-kakao" type="button">카톡용 명부 복사 (방명록 포함)</button>
@@ -148,7 +148,7 @@
         <select id="kakao-scope" aria-label="보낼 범위"></select>
         <pre id="kakao-preview" class="kakao-preview"></pre>
         <button class="btn primary big" id="btn-kakao" type="button">카톡용 명부 복사</button>
-        <p class="muted small">봉투 낸 분만 들어갑니다(방명록만 쓴 분 제외). 복사한 뒤 카톡 대화방에 붙여넣기 하세요.</p>
+        <p class="muted small">봉투 낸 분만 들어갑니다(구분이 '방명록'인 분 제외). 복사한 뒤 카톡 대화방에 붙여넣기 하세요.</p>
       </div>
       <div class="card">
         <h3>내보내기 · 백업</h3>
@@ -223,7 +223,7 @@
   <form id="edit-form" method="dialog" autocomplete="off">
     <h3>수정</h3>
     <label class="field"><span class="label">이름</span><input id="e-name" maxlength="40" required></label>
-    <label class="field"><span class="label">구분</span><select id="e-kind"><option value="both">봉투+방명록</option><option value="env">봉투만</option><option value="book">방명록만</option></select></label>
+    <label class="field"><span class="label">구분</span><select id="e-kind"><option value="env">봉투</option><option value="both">봉투/방명록</option><option value="book">방명록</option></select></label>
     <label class="field"><span class="label">금액 <span class="muted">(5 = 5만원, 50000 = 5만원)</span></span><input id="e-amount" inputmode="decimal"><span id="e-amount-preview" class="muted small"></span></label>
     <label class="field"><span class="label">받는 분</span><select id="e-side"></select></label>
     <label class="field"><span class="label">관계 / 소속 / 메모</span><input id="e-relation" maxlength="100" list="relation-list"></label>
