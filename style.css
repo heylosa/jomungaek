@@ -203,7 +203,8 @@ input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 1p
 .list-tools { display: flex; flex-direction: column; gap: 10px; position: sticky; top: var(--top-h, 61px); z-index: 3; }
 .list-sum { font-weight: 700; }
 
-.stats { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+@media (min-width: 600px) { .stats { grid-template-columns: repeat(4, 1fr); } }
 .stat-label { color: var(--muted); font-size: 13px; }
 .stat-value { font-weight: 800; font-size: 20px; overflow-wrap: anywhere; }
 .table { width: 100%; border-collapse: collapse; font-size: 15px; }
@@ -264,6 +265,12 @@ input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 1p
   padding: 6px 12px; border-radius: 8px; cursor: pointer; white-space: nowrap;
 }
 .print-area { display: none; }
+.chips#side-chips { flex-direction: column; align-items: flex-start; }
+.chip-group { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.chip-group-label { font-size: 12px; color: var(--muted); font-weight: 700; min-width: 40px; }
+.setup { display: flex; flex-direction: column; gap: 10px; border: 2px solid var(--accent); }
+.setup h3 { margin: 0; }
+.setup p { margin: 0; }
 
 /* 휴대폰: 등록 버튼을 항상 화면에 */
 @media (max-width: 899px) {

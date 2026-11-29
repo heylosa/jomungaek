@@ -19,6 +19,41 @@ const LS = {
   del(k) { try { localStorage.removeItem(k); } catch {} },
 };
 const K_ROOMS = 'jmg1:rooms';
+// 주소만 열면 모두가 들어오는 오늘의 장부 키. 공개 저장소에 있으므로 다 쓰면 '명부 완전히 지우기'로 비운다.
+const FIXED_SECRET = 'LnzEWwT_YJBfHmGzkJh_LA';
+
+// 오늘 장부의 기본값. 모든 기기가 같은 id·같은 시각으로 넣으므로 동시에 열어도 겹치지 않고,
+// 누가 이름을 고치거나 지우면(더 늦은 시각) 그쪽이 이긴다.
+const DEFAULT_TITLE = '故 이용자 님 부의록';
+const KIND_LABEL = { both: '봉투+방명록', env: '봉투만', book: '방명록만' };
+function kindMatch(g, f) {
+  if (!f) return true;
+  if (f === 'hasEnv') return g.kind !== 'book';
+  if (f === 'hasBook') return g.kind !== 'env';
+  return g.kind === f;
+}
+const SIDE_GROUP_ORDER = ['자녀', '며느리', '친손', '기타'];
+const DEFAULT_SIDES = [
+  ['자녀', ['유시연', '유홍연', '유수연', '유선연', '유금희', '유익', '유중연', '유대연']],
+  ['며느리', ['우상화', '진영덕', '김선옥', '이연희', 'ban srey kong']],
+  ['친손', ['유지영', '유도혁', '유지혜', '유형호', '유아름', '유지원', '유성준', '유한비']],
+];
+const SEED_TIME = 1795900000000; // 2026-11-29
+
+function seedDefaults() {
+  const recs = [{ id: '_meta', t: 'm', title: DEFAULT_TITLE, updatedAt: SEED_TIME }];
+  let i = 0;
+  for (const [grp, names] of DEFAULT_SIDES) {
+    for (const label of names) {
+      i++;
+      recs.push({ id: 'sd' + String(i).padStart(2, '0'), t: 's', label, grp, deleted: false, createdAt: SEED_TIME + i, updatedAt: SEED_TIME + i });
+    }
+  }
+  for (const raw of recs) {
+    const r = sanitize(raw);
+    if (r && !getRec(r.id)) putRec(r);
+  }
+}
 const K_NICK = 'jmg1:nick';
 const K_DEVICE = 'jmg1:device';
 const roomKey = (pk) => 'jmg1:room:' + pk;
@@ -102,7 +137,7 @@ function sanitize(r) {
   }
   if (id === '_meta') return null;
   if (r.t === 's') {
-    return { id, t: 's', label: str(r.label, 30), deleted: r.deleted === true, createdAt, updatedAt };
+    return { id, t: 's', label: str(r.label, 30), grp: str(r.grp, 10), deleted: r.deleted === true, createdAt, updatedAt };
   }
   if (r.t === 'g') {
     let amount = Math.round(Number(r.amount));
@@ -112,6 +147,7 @@ function sanitize(r) {
       id, t: 'g',
       name: str(r.name, 40), amount, side,
       relation: str(r.relation, 60), memo: str(r.memo, 200), by: str(r.by, 20),
+      kind: KIND_LABEL[r.kind] ? r.kind : 'both',
       deleted: r.deleted === true, createdAt, updatedAt,
     };
   }
@@ -132,6 +168,8 @@ const state = {
   filterSide: '__all',
   search: '',
   sort: 'new',
+  kind: 'both',
+  kindFilter: '',
   online: [],
   editingId: null,
   sessionDirty: new Set(),
@@ -267,11 +305,14 @@ function computeNumbers() {
 
 function renderAll() {
   computeNumbers();
-  const title = state.meta?.title || '이름 없는 장부';
+  const title = state.meta?.title || '조문객 부의록';
   $('room-title').textContent = title;
-  document.title = title + ' · 부의록';
+  document.title = title;
+  // 받는 분이 아직 없으면 맨 위에 한 번에 넣는 칸을 보여준다.
+  $('setup-form').hidden = activeSides().length > 0;
   $('btn-nick').textContent = '✎ ' + (getNick() || '입력자');
   $('tab-count').textContent = String(liveGuests().length);
+  renderKindChips();
   renderAmountChips();
   renderSideChips();
   renderRelationList();
@@ -284,7 +325,23 @@ function renderAll() {
 }
 
 // ---------- 입력 탭 ----------
-const AMOUNTS = [0, 30000, 50000, 70000, 100000, 150000, 200000, 300000, 500000, 1000000];
+const AMOUNTS = [30000, 50000, 70000, 100000, 150000, 200000, 300000, 500000, 1000000];
+
+function renderKindChips() {
+  const box = $('kind-chips');
+  if (!box.childElementCount) {
+    for (const k of ['both', 'env', 'book']) {
+      const b = el('button', 'chip', KIND_LABEL[k]);
+      b.type = 'button';
+      b.dataset.kind = k;
+      b.onclick = () => { state.kind = k; renderKindChips(); };
+      box.append(b);
+    }
+  }
+  for (const b of box.children) b.classList.toggle('on', b.dataset.kind === state.kind);
+  // 방명록만 쓴 분은 금액이 없다
+  $('amount-field').hidden = state.kind === 'book';
+}
 
 function renderAmountChips() {
   const box = $('amount-chips');
@@ -314,25 +371,49 @@ function updateAmountPreview() {
   p.classList.toggle('error', Number.isNaN(v));
 }
 
+function markSideChips() {
+  for (const b of $('side-chips').querySelectorAll('button[data-side]')) b.classList.toggle('on', b.dataset.side === state.side);
+  // 지금 누구 손님으로 들어가는지 버튼에 항상 보이게 한다.
+  $('btn-save').textContent = '등록 → ' + sideLabel(state.side);
+}
+
 function renderSideChips() {
   const box = $('side-chips');
-  box.replaceChildren();
   const sides = activeSides();
   if (state.side && !sides.some((s) => s.id === state.side)) state.side = '';
+  const key = JSON.stringify(sides.map((s) => [s.id, s.label, s.grp]));
+  if (box.dataset.key === key) { markSideChips(); return; }
+  box.dataset.key = key;
+  box.replaceChildren();
   const mk = (id, label) => {
-    const b = el('button', 'chip' + (state.side === id ? ' on' : ''), label);
+    const b = el('button', 'chip', label);
     b.type = 'button';
+    b.dataset.side = id;
     b.onclick = () => {
       state.side = id;
       if (state.room) LS.set(sideKey(state.room.pk), id);
-      renderSideChips();
+      markSideChips();
     };
     return b;
   };
-  for (const s of sides) box.append(mk(s.id, s.label));
-  box.append(mk('', '미지정'));
-  // 지금 누구 손님으로 들어가는지 버튼에 항상 보이게 한다.
-  $('btn-save').textContent = '등록 → ' + sideLabel(state.side);
+  // 자녀 / 며느리 / 친손 / 기타 묶음으로 보여준다.
+  const groups = new Map();
+  for (const s of sides) {
+    const g = s.grp || '기타';
+    if (!groups.has(g)) groups.set(g, []);
+    groups.get(g).push(s);
+  }
+  const order = [...SIDE_GROUP_ORDER.filter((g) => groups.has(g)), ...[...groups.keys()].filter((g) => !SIDE_GROUP_ORDER.includes(g))];
+  for (const g of order) {
+    const row = el('div', 'chip-group');
+    if (groups.size > 1) row.append(el('span', 'chip-group-label', g));
+    for (const s of groups.get(g)) row.append(mk(s.id, s.label));
+    box.append(row);
+  }
+  const tail = el('div', 'chip-group');
+  if (groups.size > 1) tail.append(el('span', 'chip-group-label', ''));
+  tail.append(mk('', '미지정'));
+  box.append(tail);
   const add = el('button', 'chip add', '+ 추가');
   add.type = 'button';
   add.onclick = () => {
@@ -341,7 +422,8 @@ function renderSideChips() {
     const r = addSide(label);
     if (r) { state.side = r.id; LS.set(sideKey(state.room.pk), r.id); renderSideChips(); }
   };
-  box.append(add);
+  tail.append(add);
+  markSideChips();
 }
 
 function addSide(label) {
@@ -366,10 +448,11 @@ function guestRow(g, opts = {}) {
   const main = el('div', 'row-main');
   const no = el('span', 'no', '#' + (state.numbers.get(g.id) || '?'));
   const name = el('span', 'name', g.name);
-  const amt = el('span', 'amt' + (g.amount === 0 ? ' zero' : ''), shortWon(g.amount));
+  const amt = el('span', 'amt' + (g.kind === 'book' || g.amount === 0 ? ' zero' : ''), g.kind === 'book' ? '방명록만' : shortWon(g.amount));
   main.append(no, name, amt);
   const sub = el('div', 'row-sub');
   const bits = [sideLabel(g.side)];
+  if (g.kind === 'env') bits.unshift('봉투만');
   if (g.relation) bits.push(g.relation);
   if (g.memo) bits.push(g.memo);
   sub.textContent = bits.join(' · ');
@@ -425,13 +508,15 @@ function submitEntry(e) {
   if (amount === null) amount = 0;
   const now = Date.now();
   const r = commit({
-    id: 'g' + randomId(), t: 'g', name, amount, side: state.side,
+    id: 'g' + randomId(), t: 'g', name, amount: state.kind === 'book' ? 0 : amount, side: state.side, kind: state.kind,
     relation: str($('f-relation').value, 60), memo: str($('f-memo').value, 200),
     by: getNick() || '익명', deleted: false, createdAt: now,
   });
   if (!r) return;
   $('f-name').value = '';
   $('f-amount').value = '';
+  state.kind = 'both';
+  renderKindChips();
   $('f-relation').value = '';
   $('f-memo').value = '';
   updateAmountPreview();
@@ -450,7 +535,7 @@ function renderFilterChips() {
   const opts = [['__all', '전체'], ...activeSides().map((s) => [s.id, s.label]), ['', '미지정'], ['__trash', '휴지통']];
   if (!opts.some(([id]) => id === state.filterSide)) state.filterSide = '__all';
   // 바뀐 게 없으면 다시 만들지 않는다(누르는 중에 버튼이 바뀌어 터치가 씹히는 것 방지).
-  const key = JSON.stringify([opts, state.filterSide, state.sort]);
+  const key = JSON.stringify([opts, state.filterSide, state.sort, state.kindFilter]);
   if (box.dataset.key === key) return;
   box.dataset.key = key;
   box.replaceChildren();
@@ -469,6 +554,16 @@ function renderFilterChips() {
   }
   sel.value = state.sort;
   sel.onchange = () => { state.sort = sel.value; renderList(); };
+  const ks = el('select', 'sort');
+  ks.setAttribute('aria-label', '구분');
+  for (const [v, l] of [['', '구분 전체'], ['both', '봉투+방명록'], ['env', '봉투만'], ['book', '방명록만'], ['hasEnv', '봉투 낸 분 전체'], ['hasBook', '방명록 쓴 분 전체']]) {
+    const o = el('option', null, l);
+    o.value = v;
+    ks.append(o);
+  }
+  ks.value = state.kindFilter;
+  ks.onchange = () => { state.kindFilter = ks.value; renderList(); };
+  box.append(ks);
   box.append(sel);
 }
 
@@ -497,7 +592,7 @@ function renderList() {
   const trash = state.filterSide === '__trash';
   const base = trash
     ? [...state.guests.values()].filter((g) => g.deleted && g.name)
-    : liveGuests().filter((g) => state.filterSide === '__all' || sideOf(g) === state.filterSide);
+    : liveGuests().filter((g) => (state.filterSide === '__all' || sideOf(g) === state.filterSide) && kindMatch(g, state.kindFilter));
   const list = base.filter((g) => matches(g, q));
   const no = (g) => state.numbers.get(g.id) || 0;
   const sorters = {
@@ -531,6 +626,7 @@ function editFormValues() {
   return {
     name: $('e-name').value,
     amount: $('e-amount').value,
+    kind: $('e-kind').value,
     side: $('e-side').value,
     relation: $('e-relation').value,
     memo: $('e-memo').value,
@@ -550,6 +646,7 @@ function openEdit(id) {
   if (g.deleted) { restoreGuest(id); return; }
   state.editingId = id;
   $('e-name').value = g.name;
+  $('e-kind').value = g.kind;
   $('e-amount').value = amountToInput(g.amount);
   const sel = $('e-side');
   sel.replaceChildren();
@@ -589,6 +686,7 @@ function saveEdit(e) {
     patch.amount = amount === null ? 0 : amount;
   }
   if (now.side !== start.side) patch.side = now.side;
+  if (now.kind !== start.kind) { patch.kind = now.kind; if (now.kind === 'book') patch.amount = 0; }
   if (now.relation !== start.relation) patch.relation = str(now.relation, 60);
   if (now.memo !== start.memo) patch.memo = str(now.memo, 200);
   $('edit-dialog').close();
@@ -642,7 +740,8 @@ function table(id, head, rows, onRow) {
 function renderSummary() {
   const list = liveGuests();
   const total = list.reduce((s, g) => s + g.amount, 0);
-  const env = list.filter((g) => g.amount > 0).length;
+  const env = list.filter((g) => g.kind !== 'book').length;
+  const book = list.filter((g) => g.kind !== 'env').length;
   const stats = $('stats');
   stats.replaceChildren();
   const stat = (label, value) => {
@@ -650,7 +749,20 @@ function renderSummary() {
     d.append(el('div', 'stat-label', label), el('div', 'stat-value', value));
     return d;
   };
-  stats.append(stat('조문객', list.length + '명'), stat('봉투', env + '건'), stat('부의금 합계', won(total)));
+  stats.append(stat('조문객', list.length + '명'), stat('봉투', env + '건'), stat('방명록', book + '명'), stat('부의금 합계', won(total)));
+  const kinds = ['both', 'env', 'book'];
+  const kindRows = kinds.map((k) => {
+    const gs = list.filter((g) => g.kind === k);
+    return [KIND_LABEL[k], gs.length + '명', k === 'book' ? '-' : won(gs.reduce((s, g) => s + g.amount, 0))];
+  });
+  table('by-kind', ['구분', '인원', '금액'], kindRows, (i) => {
+    state.kindFilter = kinds[i];
+    state.filterSide = '__all';
+    state.search = '';
+    $('search').value = '';
+    showTab('list');
+    renderList();
+  });
 
   const bySide = new Map();
   for (const g of list) {
@@ -756,9 +868,9 @@ function download(name, mime, content) {
 }
 
 function exportCsv() {
-  const rows = [['번호', '이름', '금액(원)', '받는 분', '관계/소속', '메모', '입력자', '입력 시각']];
+  const rows = [['번호', '이름', '구분', '금액(원)', '받는 분', '관계/소속', '메모', '입력자', '입력 시각']];
   for (const g of sortedForExport()) {
-    rows.push([state.numbers.get(g.id), g.name, g.amount, sideLabel(sideOf(g)), g.relation, g.memo, g.by, fullTime(g.createdAt)]);
+    rows.push([state.numbers.get(g.id), g.name, KIND_LABEL[g.kind], g.amount, sideLabel(sideOf(g)), g.relation, g.memo, g.by, fullTime(g.createdAt)]);
   }
   const csv = '﻿' + rows.map((r) => r.map(csvCell).join(',')).join('\r\n') + '\r\n';
   const d = new Date();
@@ -772,19 +884,19 @@ function dateStamp() {
 }
 
 function exportCsvBySide() {
-  const rows = [['받는 분', '번호', '이름', '금액(원)', '관계/소속', '메모', '입력자', '입력 시각']];
+  const rows = [['받는 분', '번호', '이름', '구분', '금액(원)', '관계/소속', '메모', '입력자', '입력 시각']];
   let total = 0;
   let count = 0;
   for (const grp of groupsBySide()) {
     for (const g of grp.guests) {
-      rows.push([grp.label, state.numbers.get(g.id), g.name, g.amount, g.relation, g.memo, g.by, fullTime(g.createdAt)]);
+      rows.push([grp.label, state.numbers.get(g.id), g.name, KIND_LABEL[g.kind], g.amount, g.relation, g.memo, g.by, fullTime(g.createdAt)]);
     }
-    rows.push([`${grp.label} 소계`, '', `${grp.guests.length}명`, grp.sum, '', '', '', '']);
+    rows.push([`${grp.label} 소계`, '', `${grp.guests.length}명`, '', grp.sum, '', '', '', '']);
     rows.push([]);
     total += grp.sum;
     count += grp.guests.length;
   }
-  rows.push(['총계', '', `${count}명`, total, '', '', '', '']);
+  rows.push(['총계', '', `${count}명`, '', total, '', '', '', '']);
   const csv = '﻿' + rows.map((r) => r.map(csvCell).join(',')).join('\r\n') + '\r\n';
   download(`${safeFileName(state.meta?.title)}_받는분별_${dateStamp()}.csv`, 'text/csv;charset=utf-8', csv);
 }
@@ -801,13 +913,13 @@ function printBySide() {
     const t = el('table', 'table');
     const thead = el('thead');
     const tr = el('tr');
-    for (const h of ['번호', '이름', '금액', '관계/소속', '메모']) tr.append(el('th', null, h));
+    for (const h of ['번호', '이름', '구분', '금액', '관계/소속', '메모']) tr.append(el('th', null, h));
     thead.append(tr);
     const tbody = el('tbody');
     for (const g of grp.guests) {
       const row = el('tr');
-      [state.numbers.get(g.id), g.name, g.amount ? won(g.amount) : '-', g.relation, g.memo]
-        .forEach((c, j) => row.append(el('td', j === 2 ? 'num' : null, String(c ?? ''))));
+      [state.numbers.get(g.id), g.name, KIND_LABEL[g.kind], g.amount ? won(g.amount) : '-', g.relation, g.memo]
+        .forEach((c, j) => row.append(el('td', j === 3 ? 'num' : null, String(c ?? ''))));
       tbody.append(row);
     }
     t.append(thead, tbody);
@@ -857,14 +969,14 @@ function printList() {
   area.append(el('p', null, `${list.length}명 · 합계 ${won(total)} · ${fullTime(Date.now())} 기준`));
   const t = el('table', 'table');
   const tr = el('tr');
-  for (const h of ['번호', '이름', '금액', '받는 분', '관계/소속', '메모']) tr.append(el('th', null, h));
+  for (const h of ['번호', '이름', '구분', '금액', '받는 분', '관계/소속', '메모']) tr.append(el('th', null, h));
   const thead = el('thead');
   thead.append(tr);
   const tbody = el('tbody');
   for (const g of list) {
     const row = el('tr');
-    [state.numbers.get(g.id), g.name, g.amount ? won(g.amount) : '-', sideLabel(sideOf(g)), g.relation, g.memo]
-      .forEach((c, i) => row.append(el('td', i === 2 ? 'num' : null, String(c ?? ''))));
+    [state.numbers.get(g.id), g.name, KIND_LABEL[g.kind], g.amount ? won(g.amount) : '-', sideLabel(sideOf(g)), g.relation, g.memo]
+      .forEach((c, i) => row.append(el('td', i === 3 ? 'num' : null, String(c ?? ''))));
     tbody.append(row);
   }
   t.append(thead, tbody);
@@ -874,7 +986,8 @@ function printList() {
 
 // ---------- 공유 탭 ----------
 function shareUrl() {
-  return location.origin + location.pathname + '#k=' + state.room.secret;
+  const base = location.origin + location.pathname;
+  return state.room.secret === FIXED_SECRET ? base : base + '#k=' + state.room.secret;
 }
 
 function renderShare() {
@@ -969,6 +1082,7 @@ async function openRoom(secret) {
   try { room = await deriveRoom(secret); } catch { showHome('링크가 올바르지 않습니다. 공유받은 링크 전체를 다시 확인하세요.'); return; }
   state.room = room;
   loadLocal(room.pk);
+  if (secret === FIXED_SECRET) seedDefaults();
   state.side = str(LS.get(sideKey(room.pk), ''), 40);
   $('home').hidden = true;
   $('app').hidden = false;
@@ -1013,28 +1127,7 @@ function showHome(error) {
   $('app').hidden = true;
   $('home').hidden = false;
   document.title = '조문객 부의록';
-  const err = $('join-error');
-  err.hidden = !error;
-  err.textContent = error || '';
-  const rooms = LS.get(K_ROOMS, []).filter((r) => r && isValidSecret(r.secret));
-  const ul = $('recent-list');
-  ul.replaceChildren();
-  $('recent-card').hidden = !rooms.length;
-  for (const r of rooms) {
-    const li = el('li');
-    const a = el('a', 'recent-link', str(r.title, 60) || '이름 없는 장부');
-    a.href = '#k=' + r.secret;
-    const when = el('span', 'muted small', timeStr(r.at || Date.now()));
-    const rm = el('button', 'btn small', '목록에서 빼기');
-    rm.type = 'button';
-    rm.onclick = async () => {
-      if (!confirm('이 기기의 목록에서 뺄까요?\n(다른 사람의 명부와 공유된 기록은 지워지지 않습니다. 링크로 다시 들어오면 그대로 보입니다.)')) return;
-      LS.set(K_ROOMS, LS.get(K_ROOMS, []).filter((x) => x && x.secret !== r.secret));
-      showHome();
-    };
-    li.append(a, when, rm);
-    ul.append(li);
-  }
+  $('join-error').textContent = error || '장부를 열지 못했습니다.';
 }
 
 function parseSecretFrom(text) {
@@ -1045,43 +1138,42 @@ function parseSecretFrom(text) {
   return null;
 }
 
-async function createRoom(e) {
+// 첫 화면에서 형제(받는 분) 이름을 한 번에 넣는다.
+function setupSides(e) {
   e.preventDefault();
-  if (!window.NostrTools) { toast('필요한 파일을 불러오지 못했습니다. 인터넷 연결 후 새로고침하세요.'); return; }
-  const title = str($('create-title').value, 60);
-  if (!title) { $('create-title').focus(); return; }
-  const sides = $('create-sides').value.split(/[,，、\n]/).map((x) => str(x, 30)).filter(Boolean).slice(0, 20);
-  const secret = newSecret();
-  const room = await deriveRoom(secret);
-  const now = Date.now();
-  const records = [{ id: '_meta', t: 'm', title, updatedAt: now }];
-  const seen = new Set();
-  sides.forEach((label, i) => {
-    if (seen.has(norm(label))) return;
-    seen.add(norm(label));
-    records.push({ id: 's' + randomId(), t: 's', label, deleted: false, createdAt: now + i, updatedAt: now + i });
-  });
-  if (!LS.set(roomKey(room.pk), { v: 1, records })) {
-    toast('이 기기에 저장할 수 없습니다. 사생활 보호(시크릿) 모드인지 확인하세요.');
+  const labels = $('setup-sides').value.split(/[,，、\n]/).map((x) => str(x, 30)).filter(Boolean).slice(0, 30);
+  if (!labels.length) { $('setup-sides').focus(); return; }
+  let first = null;
+  for (const label of labels) {
+    const r = addSide(label);
+    if (r && !first) first = r;
   }
-  const rooms = LS.get(K_ROOMS, []).filter((x) => x && x.secret !== secret);
-  rooms.unshift({ secret, title, at: now });
-  LS.set(K_ROOMS, rooms.slice(0, 20));
-  // 새로 연 장부는 공유 탭부터 보여준다
-  try { sessionStorage.setItem('jmg1:justCreated', '1'); } catch {}
-  location.hash = 'k=' + secret;
+  $('setup-sides').value = '';
+  if (first) { state.side = first.id; LS.set(sideKey(state.room.pk), first.id); }
+  renderAll();
+  $('f-name').focus();
+  toast(`받는 분 ${labels.length}명을 추가했습니다`);
+}
+
+// 다 쓴 뒤: 모든 기록을 빈 내용으로 덮어써 릴레이와 모든 기기에서 지운다.
+async function wipeAll() {
+  const n = liveGuests().length;
+  if (!confirm(`명부 ${n}건과 받는 분 목록을 모든 사람의 화면과 서버에서 지웁니다.\n엑셀로 저장해 두셨나요? 되돌릴 수 없습니다.`)) return;
+  if (!confirm('정말 지울까요?')) return;
+  for (const r of allRecords()) {
+    if (r.t === 'm') commit({ id: '_meta', t: 'm', title: '' });
+    else if (r.t === 's') commit({ id: r.id, t: 's', label: '', deleted: true, createdAt: r.createdAt });
+    else commit({ id: r.id, t: 'g', name: '', amount: 0, side: '', relation: '', memo: '', by: '', deleted: true, createdAt: r.createdAt });
+  }
+  toast('지우는 중입니다. 화면 위 표시가 "저장됨"이 될 때까지 이 창을 닫지 마세요.');
 }
 
 // ---------- 시작 ----------
 function bind() {
-  $('create-form').addEventListener('submit', createRoom);
-  $('join-form').addEventListener('submit', (e) => {
-    e.preventDefault();
-    const s = parseSecretFrom($('join-link').value);
-    if (!s) { showHome('링크에서 장부를 찾지 못했습니다. 받은 링크 전체를 붙여넣으세요.'); return; }
-    location.hash = 'k=' + s;
-  });
-  $('btn-home').onclick = () => { location.hash = ''; };
+  $('setup-form').addEventListener('submit', setupSides);
+  $('btn-wipe').onclick = wipeAll;
+  $('btn-retry').onclick = () => location.reload();
+  $('nick-skip').onclick = () => { LS.set(K_NICK, '익명'); $('nick-dialog').close(); renderAll(); };
   for (const t of document.querySelectorAll('.tab')) t.onclick = () => showTab(t.dataset.tab);
 
   $('entry-form').addEventListener('submit', submitEntry);
@@ -1165,20 +1257,12 @@ function start() {
   if ('serviceWorker' in navigator && location.protocol === 'https:') {
     navigator.serviceWorker.register('sw.js').catch(() => {});
   }
-  const secret = parseSecretFrom(location.hash);
-  if (location.hash && location.hash.length > 1 && !secret) { showHome('링크가 올바르지 않습니다. 공유받은 링크 전체를 다시 확인하세요.'); return; }
-  if (!secret) { showHome(); return; }
   if (!window.NostrTools) {
-    showHome('필요한 파일을 불러오지 못했습니다. 인터넷에 연결한 뒤 새로고침하세요.');
+    showHome('필요한 파일을 불러오지 못했습니다. 인터넷에 연결한 뒤 다시 시도하세요.');
     return;
   }
-  openRoom(secret).then(() => {
-    if (sessionStorage.getItem('jmg1:justCreated')) {
-      sessionStorage.removeItem('jmg1:justCreated');
-      showTab('share');
-      toast('장부를 만들었습니다. 링크나 QR을 함께 정리할 분들께 보내세요.');
-    }
-  });
+  // 주소만 열면 오늘 쓰는 하나의 장부로 바로 들어간다. (#k=…가 붙어 있으면 그 장부)
+  openRoom(parseSecretFrom(location.hash) || FIXED_SECRET);
 }
 
 start();
