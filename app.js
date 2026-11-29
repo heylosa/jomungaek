@@ -1107,8 +1107,7 @@ function renderChecklist() {
 
 // ---------- 카톡용 글 ----------
 function kakaoAmount(g) {
-  if (!g.env) return '';
-  if (!g.amount) return ' (금액 없음)';
+  if (!g.env || !g.amount) return '';
   return ' ' + (g.amount % 10000 === 0 ? (g.amount / 10000).toLocaleString('ko-KR') + '만' : won(g.amount));
 }
 
@@ -1123,20 +1122,14 @@ function kakaoText(scope) {
   lines.push(`[${state.meta?.title || '부의록'}]`);
   if (scope !== '__all' && scope) lines.push(`받는 분: ${sideLabel(scope)}`);
   lines.push(`${timeStr(Date.now())} 기준 · ${list.length}명 · 부의금 ${won(total)}`);
-  if (exportFull) {
-    const n = (k) => list.filter((g) => g.kind === k).length;
-    lines.push(`봉투 ${n('env')} · 봉투/방명록 ${n('both')} · 방명록 ${n('book')}`);
-  }
   // 받는 분을 모르는 분은 머리줄 없이 맨 앞에, 받는 분이 적힌 분만 ■ 묶음으로.
   for (const grp of [...groups].sort((x, y) => (x.key ? 1 : 0) - (y.key ? 1 : 0))) {
     if (!grp.guests.length) continue;
     lines.push('');
     if (grp.key) lines.push(`■ ${grp.label} · ${grp.guests.length}명 · ${won(grp.sum)}`);
     grp.guests.forEach((g, i) => {
-      let line = `${i + 1}. ${g.name}${kakaoAmount(g)}`;
-      if (g.relation) line += ` · ${g.relation}`;
-      if (exportFull) line += ` (${KIND_LABEL[g.kind]})`;
-      lines.push(line);
+      // 카톡에는 '이름' 또는 '이름 금액'만 (구분·메모 없이)
+      lines.push(`${i + 1}. ${g.name}${kakaoAmount(g)}`);
     });
   }
   if (!all.length) lines.push('', '아직 등록된 분이 없습니다.');
