@@ -920,6 +920,7 @@ function renderSummary() {
     renderList();
   });
   renderSideLists();
+  renderKindLists();
   renderKakao();
   renderFullKakao();
 
@@ -976,6 +977,43 @@ function renderSideLists() {
       li.onclick = () => openEdit(g.id);
       ul.append(li);
     }
+    det.append(ul);
+    box.append(det);
+  }
+}
+
+// 봉투 명단 / 방명록 명단 / 합친 명단 (화면 보기용, 가나다순)
+function renderKindLists() {
+  const box = $('kind-lists');
+  box.replaceChildren();
+  const all = sortedGuests();
+  const lists = [
+    { key: '__env', label: '봉투 명단', guests: all.filter((g) => g.env), money: true, tags: false },
+    { key: '__book', label: '방명록 명단', guests: all.filter((g) => g.book), money: false, tags: false },
+    { key: '__both', label: '합친 명단', guests: all, money: true, tags: true },
+  ];
+  for (const L of lists) {
+    const det = el('details', 'side-group');
+    det.open = openGroups.has(L.key);
+    det.ontoggle = () => { if (det.open) openGroups.add(L.key); else openGroups.delete(L.key); };
+    const sum = el('summary');
+    const total = L.guests.reduce((s, g) => s + g.amount, 0);
+    sum.append(el('span', 'sg-name', L.label), el('span', 'sg-sum', `${L.guests.length}명` + (L.money ? ` · ${won(total)}` : '')));
+    det.append(sum);
+    const ul = el('ul', 'sg-list');
+    if (!L.guests.length) ul.append(el('li', 'muted', '아직 없습니다.'));
+    L.guests.forEach((g, i) => {
+      const li = el('li');
+      const who = el('span', 'sg-guest', `${i + 1}. ${g.name}` + (g.relation ? ` (${g.relation})` : ''));
+      if (L.tags) {
+        if (g.env) who.append(' ', el('span', 'tag env', '봉투'));
+        if (g.book) who.append(' ', el('span', 'tag book', '방명록'));
+      }
+      li.append(who);
+      if (L.money) li.append(el('span', 'amt' + (g.env && g.amount ? '' : ' zero'), g.env ? shortWon(g.amount) : '-'));
+      li.onclick = () => openEdit(g.id);
+      ul.append(li);
+    });
     det.append(ul);
     box.append(det);
   }

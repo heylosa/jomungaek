@@ -1,7 +1,7 @@
 ﻿// 오프라인·약한 신호에서도 앱이 열리도록 파일을 저장해 둔다.
 // - vendor/ (버전 고정 라이브러리): 저장본 우선
 // - 나머지 앱 파일: 인터넷 우선이지만 3초 안에 안 오면 저장본
-const CACHE = 'jomungaek-v19';
+const CACHE = 'jomungaek-v20';
 const SHELL = [
   './',
   './index.html',
