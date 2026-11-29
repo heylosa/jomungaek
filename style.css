@@ -298,6 +298,12 @@ input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 1p
 .dup { display: flex; flex-direction: column; gap: 6px; }
 .dup .btn { justify-content: flex-start; text-align: left; white-space: normal; min-height: 36px; }
 .dup .link-btn { font-weight: 600; }
+.sort-head { display: flex; justify-content: space-between; border-top: 1px solid var(--line); padding-top: 8px; margin-top: -2px; }
+.sort-btn {
+  border: 1px solid var(--line); background: var(--card); border-radius: 8px;
+  padding: 6px 12px; min-height: 36px; font-weight: 700; font-size: 14px; color: var(--muted); cursor: pointer;
+}
+.sort-btn.on { color: var(--text); border-color: var(--text); }
 .kakao { display: flex; flex-direction: column; gap: 8px; }
 .kakao-preview {
   margin: 0; max-height: 260px; overflow: auto; white-space: pre-wrap; word-break: break-all;

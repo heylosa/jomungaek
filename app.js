@@ -19,7 +19,7 @@ const LS = {
   del(k) { try { localStorage.removeItem(k); } catch {} },
 };
 const K_ROOMS = 'jmg1:rooms';
-// 주소만 열면 모두가 들어오는 오늘의 장부 키. 공개 저장소에 있으므로 다 쓰면 '명부 완전히 지우기'로 비운다.
+// 주소만 열면 모두가 들어오는 오늘의 장부 키(공개 저장소에 있음, 하루용).
 const FIXED_SECRET = 'LnzEWwT_YJBfHmGzkJh_LA';
 
 // 오늘 장부의 기본값. 모든 기기가 같은 id·같은 시각으로 넣으므로 동시에 열어도 겹치지 않고,
@@ -654,7 +654,7 @@ function renderFilterChips() {
   }
   const sel = el('select', 'sort');
   sel.setAttribute('aria-label', '정렬');
-  for (const [v, l] of [['name', '이름 ㄱ→ㅎ'], ['nameDesc', '이름 ㅎ→ㄱ'], ['new', '최신순'], ['no', '번호순'], ['amount', '금액순']]) {
+  for (const [v, l] of [['name', '이름 ㄱ→ㅎ'], ['nameDesc', '이름 ㅎ→ㄱ'], ['amount', '금액 많은순'], ['amountAsc', '금액 적은순'], ['new', '최신순'], ['no', '번호순']]) {
     const o = el('option', null, l);
     o.value = v;
     sel.append(o);
@@ -692,9 +692,24 @@ function unackedKey() {
   return state.sync ? allRecords().filter((r) => !state.sync.isAcked(r)).map((r) => r.id).join(',') : '';
 }
 
+// 이름/금액 머리줄: 누를 때마다 정렬 방향이 바뀐다.
+function markSortHead() {
+  const s = state.sort;
+  $('sort-name').textContent = '이름' + (s === 'name' ? ' ▲' : s === 'nameDesc' ? ' ▼' : '');
+  $('sort-amount').textContent = '금액' + (s === 'amount' ? ' ▼' : s === 'amountAsc' ? ' ▲' : '');
+  $('sort-name').classList.toggle('on', s === 'name' || s === 'nameDesc');
+  $('sort-amount').classList.toggle('on', s === 'amount' || s === 'amountAsc');
+}
+
+function setSort(sort) {
+  state.sort = sort;
+  renderList();
+}
+
 function renderList() {
   state.unackedKey = unackedKey(); // 이 상태로 그렸다는 표시
   renderFilterChips();
+  markSortHead();
   const q = state.search.trim();
   const trash = state.filterSide === '__trash';
   const base = trash
@@ -707,7 +722,8 @@ function renderList() {
     no: (a, b) => no(a) - no(b),
     name: (a, b) => a.name.localeCompare(b.name, 'ko') || no(a) - no(b),
     nameDesc: (a, b) => b.name.localeCompare(a.name, 'ko') || no(a) - no(b),
-    amount: (a, b) => b.amount - a.amount || no(a) - no(b),
+    amountAsc: (a, b) => a.amount - b.amount || a.name.localeCompare(b.name, 'ko'),
+    amount: (a, b) => b.amount - a.amount || a.name.localeCompare(b.name, 'ko'),
   };
   list.sort(trash ? (a, b) => b.updatedAt - a.updatedAt : (sorters[state.sort] || sorters.new));
   const total = list.reduce((s, g) => s + g.amount, 0);
@@ -1336,23 +1352,10 @@ function setupSides(e) {
   toast(`받는 분 ${labels.length}명을 추가했습니다`);
 }
 
-// 다 쓴 뒤: 모든 기록을 빈 내용으로 덮어써 릴레이와 모든 기기에서 지운다.
-async function wipeAll() {
-  const n = liveGuests().length;
-  if (!confirm(`명부 ${n}건과 받는 분 목록을 모든 사람의 화면과 서버에서 지웁니다.\n엑셀로 저장해 두셨나요? 되돌릴 수 없습니다.`)) return;
-  if (!confirm('정말 지울까요?')) return;
-  for (const r of allRecords()) {
-    if (r.t === 'm') commit({ id: '_meta', t: 'm', title: '' });
-    else if (r.t === 's') commit({ id: r.id, t: 's', label: '', deleted: true, createdAt: r.createdAt });
-    else commit({ id: r.id, t: 'g', name: '', amount: 0, side: '', relation: '', memo: '', by: '', env: true, book: false, deleted: true, createdAt: r.createdAt });
-  }
-  toast('지우는 중입니다. 화면 위 표시가 "저장됨"이 될 때까지 이 창을 닫지 마세요.');
-}
-
 // ---------- 시작 ----------
 function bind() {
   $('setup-form').addEventListener('submit', setupSides);
-  $('btn-wipe').onclick = wipeAll;  $('btn-retry').onclick = () => location.reload();
+  $('btn-retry').onclick = () => location.reload();
   $('nick-skip').onclick = () => { LS.set(K_NICK, '익명'); $('nick-dialog').close(); renderAll(); };
   for (const t of document.querySelectorAll('.tab')) t.onclick = () => showTab(t.dataset.tab);
 
@@ -1386,6 +1389,8 @@ function bind() {
 
   $('btn-csv').onclick = exportCsv;
   $('btn-kakao').onclick = copyKakao;
+  $('sort-name').onclick = () => setSort(state.sort === 'name' ? 'nameDesc' : 'name');
+  $('sort-amount').onclick = () => setSort(state.sort === 'amount' ? 'amountAsc' : 'amount');
   $('kakao-scope').onchange = renderKakao;
   $('btn-csv-side').onclick = exportCsvBySide;
   $('btn-print-side').onclick = printBySide;

@@ -94,6 +94,10 @@
         <input id="search" type="search" placeholder="이름·관계·메모 검색 (초성도 됨: ㅎㄱㄷ)" autocomplete="off">
         <div class="chips" id="filter-chips"></div>
         <div class="list-sum" id="list-sum"></div>
+        <div class="sort-head" role="group" aria-label="정렬">
+          <button type="button" id="sort-name" class="sort-btn">이름</button>
+          <button type="button" id="sort-amount" class="sort-btn">금액</button>
+        </div>
       </div>
       <ul id="full-list" class="rows card"></ul>
     </section>
@@ -142,11 +146,6 @@
         </div>
         <p class="muted small">카카오톡 안에서 열었다면 파일 저장이 안 될 수 있어요. 오른쪽 위 ⋮ 메뉴 → '다른 브라우저로 열기' 후 저장하세요.</p>
       </div>
-      <div class="card">
-        <h3>다 쓰고 나면</h3>
-        <p class="muted small">엑셀로 저장한 뒤 지우세요. 모든 사람의 화면과 서버에서 명부가 지워지고, 되돌릴 수 없습니다.</p>
-        <button class="btn danger big" id="btn-wipe" type="button">명부 완전히 지우기</button>
-      </div>
     </section>
 
     <!-- 공유 -->
@@ -160,7 +159,7 @@
           <button class="btn primary big" id="btn-copy" type="button">링크 복사</button>
           <button class="btn big" id="btn-share" type="button" hidden>카카오톡 등으로 보내기</button>
         </div>
-        <p class="warn">이 주소를 연 사람은 누구나 명부를 보고 고칠 수 있습니다. 가족에게만 보내고, 끝나면 합계 탭에서 '명부 완전히 지우기'를 눌러 주세요.</p>
+        <p class="warn">이 주소를 연 사람은 누구나 명부를 보고 고칠 수 있습니다. 가족에게만 보내 주세요.</p>
       </div>
       <div class="card">
         <h3>받는 분(상주) 목록</h3>
