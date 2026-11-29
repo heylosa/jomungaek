@@ -61,6 +61,7 @@
       </form>
       <form id="entry-form" class="card entry" autocomplete="off">
         <div class="seg" id="kind-chips" role="group" aria-label="등록 방식"></div>
+        <div class="seg day-seg" id="day-chips" role="group" aria-label="날짜"></div>
         <input id="f-name" class="name-input" maxlength="40" placeholder="이름" aria-label="이름" enterkeyhint="next" required>
         <div id="dup-warn" class="dup" hidden></div>
 
@@ -126,6 +127,10 @@
       <div class="card" hidden>
         <h3>봉투 · 방명록 구분 <span class="muted small">(누르면 해당 명단 보기)</span></h3>
         <table class="table" id="by-kind"></table>
+      </div>
+      <div class="card">
+        <h3>날짜별 <span class="muted small">(누르면 그날 명단 보기)</span></h3>
+        <table class="table" id="by-day"></table>
       </div>
       <div class="card">
         <h3>봉투 · 봉투/방명록 · 방명록 명단 <span class="muted small">(눌러서 펼치기)</span></h3>
@@ -236,6 +241,7 @@
   <form id="edit-form" method="dialog" autocomplete="off">
     <h3>수정</h3>
     <label class="field"><span class="label">이름</span><input id="e-name" maxlength="40" required></label>
+    <label class="field"><span class="label">날짜</span><select id="e-day"><option value="0">-</option><option value="1">첫날</option><option value="2">둘째날</option><option value="3">셋째날</option></select></label>
     <label class="field"><span class="label">구분</span><select id="e-kind"><option value="env">봉투</option><option value="both">봉투/방명록</option><option value="book">방명록</option></select></label>
     <label class="field"><span class="label">금액 <span class="muted">(5 = 5만원, 50000 = 5만원)</span></span><input id="e-amount" inputmode="decimal"><span id="e-amount-preview" class="muted small"></span></label>
     <label class="field"><span class="label">받는 분</span><select id="e-side"></select></label>

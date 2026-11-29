@@ -64,6 +64,9 @@ function seedDefaults() {
 const K_NICK = 'jmg1:nick';
 const K_DEVICE = 'jmg1:device';
 const K_MODE = 'jmg1:mode';
+const K_DAY = 'jmg1:day';
+const DAY_LABEL = { 1: '첫날', 2: '둘째날', 3: '셋째날' };
+const dayLabel = (d) => DAY_LABEL[d] || (d ? d + '일차' : '');
 const roomKey = (pk) => 'jmg1:room:' + pk;
 const sideKey = (pk) => 'jmg1:side:' + pk;
 
@@ -164,6 +167,7 @@ function sanitize(r) {
       name: str(r.name, 40), amount, side,
       relation: str([str(r.relation, 100), str(r.memo, 100)].filter(Boolean).join(' / '), 160), memo: '', by: str(r.by, 20),
       ...flagsOf(r),
+      day: Number.isInteger(r.day) && r.day >= 0 && r.day <= 9 ? r.day : 0, // 첫날=1, 둘째날=2 …
       deleted: r.deleted === true, createdAt, updatedAt,
     };
   }
@@ -194,6 +198,8 @@ const state = {
   sort: 'name', // 명부 기본: 이름 가나다순
   mode: LS.get(K_MODE, 'env') === 'book' ? 'book' : 'env',
   kindFilter: '',
+  dayFilter: 0,
+  day: (() => { const d = Number(LS.get(K_DAY, 2)); return d >= 1 && d <= 3 ? d : 2; })(),
   online: [],
   editingId: null,
   sessionDirty: new Set(),
@@ -346,6 +352,7 @@ function renderAll() {
   $('btn-nick').textContent = '✎ ' + (getNick() || '입력자');
   $('tab-count').textContent = String(liveGuests().length);
   renderKindChips();
+  renderDayChips();
   renderAmountChips();
   renderSideChips();
   renderRelationList();
@@ -387,6 +394,26 @@ function renderKindChips() {
   $('side-more').hidden = !env;
   $('f-name').placeholder = env ? '봉투에 적힌 이름' : '방명록에 적힌 이름';
   markSideChips();
+}
+
+// 입력 날짜: 첫날 / 둘째날 / 셋째날 (기기마다 기억)
+function renderDayChips() {
+  const box = $('day-chips');
+  if (!box.childElementCount) {
+    for (const d of [1, 2, 3]) {
+      const b = el('button', 'chip', DAY_LABEL[d]);
+      b.type = 'button';
+      b.dataset.day = String(d);
+      b.onclick = () => {
+        state.day = d;
+        LS.set(K_DAY, d);
+        renderDayChips();
+        checkDup();
+      };
+      box.append(b);
+    }
+  }
+  for (const b of box.children) b.classList.toggle('on', Number(b.dataset.day) === state.day);
 }
 
 function renderAmountChips() {
@@ -504,6 +531,7 @@ function guestRow(g, opts = {}) {
   // 봉투 ✓ / 방명록 ✓ 표시
   if (g.env) sub.append(el('span', 'tag env', '봉투 ✓'));
   if (g.book) sub.append(el('span', 'tag book', '방명록 ✓'));
+  if (g.day) sub.append(el('span', 'tag day', dayLabel(g.day)));
   const bits = [];
   if (g.side) bits.push(sideLabel(g.side));
   if (g.relation) bits.push(g.relation);
@@ -541,7 +569,7 @@ function renderLatest() {
 
 function guestSummary(g) {
   const flags = [g.env ? '봉투 ' + shortWon(g.amount) : null, g.book ? '방명록' : null].filter(Boolean).join(' + ');
-  return `#${state.numbers.get(g.id)} ${g.name} · ${flags}${g.relation ? ' · ' + g.relation : ''}`;
+  return `#${state.numbers.get(g.id)} ${g.name} · ${flags}${g.day ? ' · ' + dayLabel(g.day) : ''}${g.relation ? ' · ' + g.relation : ''}`;
 }
 
 // 같은 이름 확인: 반대쪽(봉투↔방명록)에만 있는 분이면 연결 대상.
@@ -550,13 +578,16 @@ function sameName(name) {
   return n ? liveGuests().filter((g) => norm(g.name) === n) : [];
 }
 
+// 날짜가 없는 옛 기록은 어느 날짜와도 연결될 수 있다.
+const sameDay = (g) => !g.day || g.day === state.day;
+
 function checkDup() {
   const box = $('dup-warn');
   const same = sameName($('f-name').value);
   if (!same.length) { box.hidden = true; return; }
   const flag = state.mode;
   const other = MODE_LABEL[flag === 'env' ? 'book' : 'env'];
-  const linkable = same.filter((g) => !g[flag]);
+  const linkable = same.filter((g) => !g[flag] && sameDay(g));
   box.replaceChildren();
   if (linkable.length === 1) {
     box.append(el('b', null, `${other}에 같은 이름이 있어요 → 등록하면 한 분으로 연결합니다`));
@@ -607,7 +638,7 @@ function doEntry(target) {
   }
   const rel = str($('f-relation').value, 160);
   if (target === null) {
-    const linkable = sameName(name).filter((g) => !g[state.mode]);
+    const linkable = sameName(name).filter((g) => !g[state.mode] && sameDay(g));
     if (linkable.length === 1) target = linkable[0].id;
     else if (linkable.length > 1) { checkDup(); toast('같은 이름이 여러 명이에요. 위에서 어느 분인지 골라 주세요'); return; }
     else target = 'new';
@@ -627,7 +658,7 @@ function doEntry(target) {
   } else {
     r = commit({
       id: 'g' + randomId(), t: 'g', name, amount, side: env ? state.side : '',
-      env, book: !env, relation: rel, memo: '',
+      env, book: !env, relation: rel, memo: '', day: state.day,
       by: getNick() || '익명', deleted: false, createdAt: Date.now(),
     });
   }
@@ -740,7 +771,7 @@ function renderFilterChips() {
   }
   if (!opts.some(([id]) => id === state.filterSide)) state.filterSide = '__all';
   // 바뀐 게 없으면 다시 만들지 않는다(누르는 중에 버튼이 바뀌어 터치가 씹히는 것 방지).
-  const key = JSON.stringify([opts, state.filterSide, state.sort, state.kindFilter]);
+  const key = JSON.stringify([opts, state.filterSide, state.sort, state.kindFilter, state.dayFilter]);
   if (box.dataset.key === key) return;
   box.dataset.key = key;
   box.replaceChildren();
@@ -770,6 +801,16 @@ function renderFilterChips() {
   ks.value = state.kindFilter;
   ks.onchange = () => { state.kindFilter = ks.value; renderList(); };
   box.append(ks);
+  const ds = el('select', 'sort');
+  ds.setAttribute('aria-label', '날짜');
+  for (const [v, l] of [[0, '날짜 전체'], [1, '첫날'], [2, '둘째날'], [3, '셋째날']]) {
+    const o = el('option', null, l);
+    o.value = String(v);
+    ds.append(o);
+  }
+  ds.value = String(state.dayFilter);
+  ds.onchange = () => { state.dayFilter = Number(ds.value); renderList(); };
+  box.append(ds);
   box.append(sel);
 }
 
@@ -778,7 +819,7 @@ function matches(g, q) {
   if (isChoQuery(q)) return chosung(g.name.replace(/\s+/g, '')).includes(q);
   const nq = norm(q);
   return norm(g.name).includes(nq) || norm(g.relation).includes(nq) || norm(g.memo).includes(nq)
-    || norm(g.by).includes(nq) || norm(sideLabel(g.side)).includes(nq);
+    || norm(g.by).includes(nq) || norm(sideLabel(g.side)).includes(nq) || (g.day && norm(dayLabel(g.day)).includes(nq));
 }
 
 function sideOf(g) {
@@ -814,7 +855,7 @@ function renderList() {
   const trash = state.filterSide === '__trash';
   const base = trash
     ? [...state.guests.values()].filter((g) => g.deleted && g.name)
-    : liveGuests().filter((g) => (state.filterSide === '__all' || sideOf(g) === state.filterSide) && kindMatch(g, state.kindFilter))
+    : liveGuests().filter((g) => (state.filterSide === '__all' || sideOf(g) === state.filterSide) && kindMatch(g, state.kindFilter) && (!state.dayFilter || g.day === state.dayFilter))
       .filter((g) => !(state.assign && state.assignOnlyUnknown) || sideOf(g) === '' || state.assignKeep.has(g.id));
   const list = base.filter((g) => matches(g, q));
   renderAssign();
@@ -853,6 +894,7 @@ function editFormValues() {
     name: $('e-name').value,
     amount: $('e-amount').value,
     kind: $('e-kind').value,
+    day: $('e-day').value,
     side: $('e-side').value,
     relation: $('e-relation').value,
   };
@@ -872,6 +914,7 @@ function openEdit(id) {
   state.editingId = id;
   $('e-name').value = g.name;
   $('e-kind').value = g.kind;
+  $('e-day').value = String(g.day || 0);
   $('e-amount').value = amountToInput(g.amount);
   const sel = $('e-side');
   sel.replaceChildren();
@@ -916,6 +959,7 @@ function saveEdit(e) {
     if (now.kind === 'book') patch.amount = 0;
   }
   if (now.relation !== start.relation) patch.relation = str(now.relation, 160);
+  if (now.day !== start.day) patch.day = Number(now.day) || 0;
   $('edit-dialog').close();
   if (!Object.keys(patch).length) return;
   if (commit({ ...g, ...patch })) toast('수정했습니다');
@@ -981,6 +1025,20 @@ function renderSummary() {
   const kindRows = kinds.map((k) => {
     const gs = list.filter((g) => g.kind === k);
     return [KIND_LABEL[k], gs.length + '명', k === 'book' ? '-' : won(gs.reduce((s, g) => s + g.amount, 0))];
+  });
+  const days = [...new Set(list.map((g) => g.day || 0))].sort((a, b) => (a || 99) - (b || 99));
+  const dayRows = days.map((d) => {
+    const gs = list.filter((g) => (g.day || 0) === d);
+    return [d ? dayLabel(d) : '날짜 없음', gs.length + '명', won(gs.reduce((s, g) => s + g.amount, 0))];
+  });
+  table('by-day', ['날짜', '인원', '부의금'], dayRows, (i) => {
+    state.dayFilter = days[i] || 0;
+    state.kindFilter = '';
+    state.filterSide = '__all';
+    state.search = '';
+    $('search').value = '';
+    showTab('list');
+    renderList();
   });
   table('by-kind', ['구분', '인원', '금액'], kindRows, (i) => {
     state.kindFilter = kinds[i];
@@ -1318,9 +1376,9 @@ function download(name, mime, content) {
 }
 
 function exportCsv() {
-  const rows = [['번호', '이름', ...kindCol(), '금액(원)', '받는 분', '관계/소속/메모', '입력자', '입력 시각']];
+  const rows = [['번호', '이름', ...kindCol(), '금액(원)', '받는 분', '관계/소속/메모', '입력자', '입력 시각', '날짜']];
   for (const g of sortedForExport()) {
-    rows.push([state.numbers.get(g.id), g.name, ...kindVal(g), g.amount, sideLabel(sideOf(g)), g.relation, g.by, fullTime(g.createdAt)]);
+    rows.push([state.numbers.get(g.id), g.name, ...kindVal(g), g.amount, sideLabel(sideOf(g)), g.relation, g.by, fullTime(g.createdAt), dayLabel(g.day)]);
   }
   const csv = '﻿' + rows.map((r) => r.map(csvCell).join(',')).join('\r\n') + '\r\n';
   const d = new Date();
@@ -1334,13 +1392,13 @@ function dateStamp() {
 }
 
 function exportCsvBySide() {
-  const rows = [['받는 분', '번호', '이름', ...kindCol(), '금액(원)', '관계/소속/메모', '입력자', '입력 시각']];
+  const rows = [['받는 분', '번호', '이름', ...kindCol(), '금액(원)', '관계/소속/메모', '입력자', '입력 시각', '날짜']];
   const pad = kindCol().map(() => '');
   let total = 0;
   let count = 0;
   for (const grp of groupsBySide()) {
     for (const g of grp.guests) {
-      rows.push([grp.label, state.numbers.get(g.id), g.name, ...kindVal(g), g.amount, g.relation, g.by, fullTime(g.createdAt)]);
+      rows.push([grp.label, state.numbers.get(g.id), g.name, ...kindVal(g), g.amount, g.relation, g.by, fullTime(g.createdAt), dayLabel(g.day)]);
     }
     rows.push([`${grp.label} 소계`, '', `${grp.guests.length}명`, ...pad, grp.sum, '', '', '']);
     rows.push([]);
