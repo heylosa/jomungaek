@@ -1,0 +1,252 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' wss://nos.lol wss://relay.primal.net wss://nostr.mom wss://offchain.pub wss://relay.snort.social wss://relay.nostr.net; manifest-src 'self'; worker-src 'self'; base-uri 'none'; object-src 'none'; form-action 'self'">
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#1f2328">
+<title>조문객 부의록</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<noscript>이 페이지는 자바스크립트가 필요합니다.</noscript>
+
+<!-- 시작 화면: 장부 만들기 / 최근 장부 -->
+<main id="home" class="home" hidden>
+  <header class="home-head">
+    <h1>조문객 부의록</h1>
+    <p class="muted">봉투와 조문객 명부를 여러 사람이 함께, 빠르게 정리합니다.</p>
+  </header>
+
+  <section class="card">
+    <h2>새 장부 만들기</h2>
+    <form id="create-form" autocomplete="off">
+      <label>장부 이름
+        <input id="create-title" maxlength="60" placeholder="예: 故 김OO 님 장례" required>
+      </label>
+      <label>상주 / 받는 분 <span class="muted">(쉼표로 구분, 나중에 추가 가능)</span>
+        <input id="create-sides" maxlength="400" placeholder="예: 장남 김OO, 차남 김OO, 장녀 김OO, 차녀 김OO …">
+      </label>
+      <button class="btn primary big" type="submit">장부 만들기</button>
+    </form>
+  </section>
+
+  <section class="card">
+    <h2>받은 링크로 참여하기</h2>
+    <form id="join-form" autocomplete="off">
+      <input id="join-link" placeholder="공유받은 링크를 붙여넣으세요">
+      <button class="btn big" type="submit">참여</button>
+    </form>
+    <p id="join-error" class="error" hidden></p>
+  </section>
+
+  <section class="card" id="recent-card" hidden>
+    <h2>이 기기에서 열었던 장부</h2>
+    <ul id="recent-list" class="recent"></ul>
+  </section>
+
+  <section class="card note">
+    <h2>안내</h2>
+    <ul>
+      <li>장부를 만들면 링크가 생깁니다. 링크를 함께 정리할 분들께 보내면 모두 같은 명부에 실시간으로 입력합니다.</li>
+      <li>명부 내용은 링크 속 비밀키로 <b>암호화</b>되어 전달됩니다. 링크가 없으면 누구도 내용을 볼 수 없습니다.</li>
+      <li>반대로 <b>링크를 가진 사람은 누구나 보고 고칠 수 있으니</b> 가족끼리만 공유하세요.</li>
+      <li>입력한 내용은 각 기기에도 저장되어 인터넷이 끊겨도 계속 입력할 수 있고, 연결되면 자동으로 맞춰집니다.</li>
+      <li>끝나면 <b>합계 → 엑셀 파일 저장</b>으로 내려받아 보관하세요.</li>
+    </ul>
+  </section>
+</main>
+
+<!-- 장부 화면 -->
+<div id="app" class="app" hidden>
+  <header class="topbar">
+    <button class="icon-btn" id="btn-home" type="button" aria-label="처음 화면" title="처음 화면">&#8962;</button>
+    <div class="topbar-title">
+      <div id="room-title" class="room-title"></div>
+      <div class="sync-line">
+        <span id="sync-dot" class="dot"></span>
+        <span id="sync-text">연결 중…</span>
+        <span id="online-users" class="online"></span>
+      </div>
+    </div>
+    <button class="chip nick" id="btn-nick" type="button" title="입력자 이름 바꾸기"></button>
+  </header>
+
+  <nav class="tabs" role="tablist">
+    <button type="button" class="tab active" data-tab="entry">입력</button>
+    <button type="button" class="tab" data-tab="list">명부 <span id="tab-count" class="badge">0</span></button>
+    <button type="button" class="tab" data-tab="summary">합계</button>
+    <button type="button" class="tab" data-tab="share">공유</button>
+  </nav>
+
+  <div class="panes">
+    <!-- 입력 -->
+    <section class="pane active" id="pane-entry">
+      <form id="entry-form" class="card entry" autocomplete="off">
+        <label class="field">
+          <span class="label">이름 <span class="req">*</span></span>
+          <input id="f-name" class="big-input" maxlength="40" placeholder="조문객 이름" enterkeyhint="next" required>
+        </label>
+        <div id="dup-warn" class="dup" hidden></div>
+
+        <div class="field">
+          <span class="label">금액</span>
+          <div class="chips" id="amount-chips"></div>
+          <div class="amount-row">
+            <input id="f-amount" class="big-input" inputmode="decimal" placeholder="직접 입력" aria-label="금액(만원)">
+            <span class="unit">만원</span>
+            <span id="amount-preview" class="muted"></span>
+          </div>
+        </div>
+
+        <div class="field">
+          <span class="label">받는 분 <span class="muted">(상주)</span></span>
+          <div class="chips" id="side-chips"></div>
+        </div>
+
+        <label class="field">
+          <span class="label">관계 / 소속</span>
+          <input id="f-relation" maxlength="60" list="relation-list" placeholder="예: OO회사, 고교 동창, 이웃" enterkeyhint="next">
+          <datalist id="relation-list"></datalist>
+        </label>
+
+        <label class="field">
+          <span class="label">메모</span>
+          <input id="f-memo" maxlength="200" placeholder="예: 화환, 대리 전달(홍길동 편)" enterkeyhint="done">
+        </label>
+
+        <button class="btn primary big" type="submit" id="btn-save">등록</button>
+      </form>
+
+      <section class="card recent-entries">
+        <h3>방금 등록 <span class="muted">(모든 입력자)</span></h3>
+        <ul id="latest-list" class="rows"></ul>
+      </section>
+    </section>
+
+    <!-- 명부 -->
+    <section class="pane" id="pane-list">
+      <div class="card list-tools">
+        <input id="search" type="search" placeholder="이름·관계·메모 검색 (초성도 됨: ㅎㄱㄷ)" autocomplete="off">
+        <div class="chips" id="filter-chips"></div>
+        <div class="list-sum" id="list-sum"></div>
+      </div>
+      <ul id="full-list" class="rows card"></ul>
+    </section>
+
+    <!-- 합계 -->
+    <section class="pane" id="pane-summary">
+      <div class="card stats" id="stats"></div>
+      <div class="card">
+        <h3>받는 분별 <span class="muted small">(누르면 그 분 손님만 보기)</span></h3>
+        <table class="table" id="by-side"></table>
+      </div>
+      <div class="card">
+        <h3>받는 분별 명단</h3>
+        <div id="side-lists" class="side-lists"></div>
+      </div>
+      <div class="card">
+        <h3>금액별</h3>
+        <table class="table" id="by-amount"></table>
+      </div>
+      <div class="card">
+        <h3>입력자별</h3>
+        <table class="table" id="by-user"></table>
+      </div>
+      <div class="card">
+        <h3>내보내기 · 백업</h3>
+        <div class="btn-col">
+          <button class="btn primary big" id="btn-csv-side" type="button">엑셀 저장 · 받는 분별 정리</button>
+          <button class="btn big" id="btn-csv" type="button">엑셀 저장 · 전체 명부 (번호순)</button>
+          <button class="btn" id="btn-backup" type="button">백업 파일 저장 (JSON)</button>
+          <label class="btn file-btn">백업 파일 불러오기
+            <input type="file" id="file-import" accept=".json,application/json" hidden>
+          </label>
+          <button class="btn" id="btn-print-side" type="button">인쇄 · 받는 분별 (형제마다 쪽 나눔)</button>
+          <button class="btn" id="btn-print" type="button">인쇄 · 전체 명부</button>
+        </div>
+        <p class="muted small">카카오톡 안에서 열었다면 파일 저장이 안 될 수 있어요. 오른쪽 위 ⋮ 메뉴 → '다른 브라우저로 열기' 후 저장하세요.</p>
+      </div>
+    </section>
+
+    <!-- 공유 -->
+    <section class="pane" id="pane-share">
+      <div class="card share">
+        <h3>이 링크를 함께 정리할 분들께 보내세요</h3>
+        <div id="qr" class="qr" aria-label="참여 QR 코드"></div>
+        <p class="muted center">휴대폰 카메라로 QR을 찍으면 바로 참여합니다.</p>
+        <input id="share-link" readonly>
+        <div class="btn-col">
+          <button class="btn primary big" id="btn-copy" type="button">링크 복사</button>
+          <button class="btn big" id="btn-share" type="button" hidden>카카오톡 등으로 보내기</button>
+        </div>
+        <p class="warn">링크를 가진 사람은 누구나 명부를 보고 고칠 수 있습니다. 가족·지인에게만 보내세요.</p>
+      </div>
+      <div class="card">
+        <h3>받는 분(상주) 목록</h3>
+        <ul id="side-admin" class="side-admin"></ul>
+        <form id="side-add-form" class="inline-form" autocomplete="off">
+          <input id="side-add" maxlength="30" placeholder="예: 장녀 김OO">
+          <button class="btn" type="submit">추가</button>
+        </form>
+      </div>
+      <div class="card">
+        <h3>장부 이름</h3>
+        <form id="title-form" class="inline-form" autocomplete="off">
+          <input id="title-edit" maxlength="60">
+          <button class="btn" type="submit">변경</button>
+        </form>
+      </div>
+      <div class="card">
+        <h3>연결 상태</h3>
+        <ul id="relay-status" class="relay-status"></ul>
+      </div>
+    </section>
+  </div>
+</div>
+
+<!-- 수정 창 -->
+<dialog id="edit-dialog" class="dialog">
+  <form id="edit-form" method="dialog" autocomplete="off">
+    <h3>수정</h3>
+    <label class="field"><span class="label">이름</span><input id="e-name" maxlength="40" required></label>
+    <label class="field"><span class="label">금액 <span class="muted">(5 = 5만원, 50000 = 5만원)</span></span><input id="e-amount" inputmode="decimal"><span id="e-amount-preview" class="muted small"></span></label>
+    <label class="field"><span class="label">받는 분</span><select id="e-side"></select></label>
+    <label class="field"><span class="label">관계 / 소속</span><input id="e-relation" maxlength="60" list="relation-list"></label>
+    <label class="field"><span class="label">메모</span><input id="e-memo" maxlength="200"></label>
+    <p class="muted small" id="e-info"></p>
+    <div class="dialog-actions">
+      <button class="btn danger" type="button" id="e-delete">삭제</button>
+      <span class="spacer"></span>
+      <button class="btn" type="button" id="e-cancel">취소</button>
+      <button class="btn primary" type="submit">저장</button>
+    </div>
+  </form>
+</dialog>
+
+<!-- 입력자 이름 -->
+<dialog id="nick-dialog" class="dialog">
+  <form id="nick-form" method="dialog" autocomplete="off">
+    <h3>입력하시는 분 이름</h3>
+    <p class="muted">누가 등록했는지 명부에 함께 남습니다.</p>
+    <input id="nick-input" maxlength="20" placeholder="예: 큰아들, 김성준" required>
+    <div class="dialog-actions">
+      <span class="spacer"></span>
+      <button class="btn primary" type="submit">확인</button>
+    </div>
+  </form>
+</dialog>
+
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+<div id="print-area" class="print-area"></div>
+
+<!-- nostr-tools 2.7.0 / qrcode-generator 1.4.4 (npm 원본, 해시 확인 후 저장소에 포함) -->
+<script src="vendor/nostr.bundle.js" integrity="sha384-olwPItdA5ardBM8cuUfbPTmNUEGTr9tQS7/43aGFnDpSPJ524+wEbg0RsqGXj0sF"></script>
+<script src="vendor/qrcode.js" integrity="sha384-8FWZA6BGMXhsfO+BLtrJK0We6gg5o1JyO8xQm6peWDEUs17ACA5ziE/NIAkl9z2k"></script>
+<script type="module" src="app.js"></script>
+</body>
+</html>
