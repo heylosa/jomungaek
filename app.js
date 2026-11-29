@@ -1019,8 +1019,10 @@ async function copyKakao() {
   toast(['카톡용 명부를 복사했습니다', '카톡 대화방에 붙여넣기 하세요']);
 }
 
+// 엑셀·인쇄·받는 분별 명단·카톡 모두 이름 가나다순(같은 이름은 입력 순서)
 function sortedForExport() {
-  return liveGuests().sort((a, b) => (state.numbers.get(a.id) || 0) - (state.numbers.get(b.id) || 0));
+  const no = (g) => state.numbers.get(g.id) || 0;
+  return liveGuests().sort((a, b) => a.name.localeCompare(b.name, 'ko') || no(a) - no(b));
 }
 
 function csvCell(v) {
