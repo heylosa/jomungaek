@@ -140,7 +140,7 @@ input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 1p
 
 .tabs {
   position: fixed; left: 0; right: 0; bottom: 0; z-index: 6;
-  display: grid; grid-template-columns: repeat(6, 1fr);
+  display: grid; grid-template-columns: repeat(7, 1fr);
   background: var(--card);
   border-top: 1px solid var(--line);
   padding-bottom: env(safe-area-inset-bottom);
@@ -407,3 +407,22 @@ input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 1p
 .tab { padding-left: 2px; padding-right: 2px; font-size: 15px; }
 .stat.wide { grid-column: 1 / -1; }
 .x-form { display: flex; flex-direction: column; gap: 10px; }
+
+/* 장례 가이드 */
+.tab { font-size: 14px; letter-spacing: -0.3px; }
+.guide-step h3 { display: flex; align-items: center; gap: 8px; }
+.g-no { display: inline-flex; align-items: center; justify-content: center; flex: none; width: 26px; height: 26px; border-radius: 50%; background: var(--accent); color: var(--accent-text); font-size: 14px; }
+.g-warn { margin: 0 0 8px; padding: 8px 10px; border-left: 3px solid var(--accent); background: var(--chip); border-radius: 6px; font-weight: 600; }
+.g-list { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.g-check { display: flex; align-items: flex-start; gap: 8px; cursor: pointer; line-height: 1.45; }
+.g-check input { flex: none; width: 20px; height: 20px; margin: 1px 0 0; }
+.g-check input:checked + span { color: var(--muted); text-decoration: line-through; }
+.g-scroll { overflow-x: auto; }
+.g-table { min-width: 460px; font-size: 14px; }
+.g-table td { vertical-align: top; }
+.tab { white-space: nowrap; overflow: hidden; }
+@media (max-width: 480px) { .tab .badge { display: none; } }
+.g-meta { color: var(--muted); font-size: 13px; }
+.g-memo { font-size: 14px; }
+.g-items li { padding: 6px 0; border-top: 1px solid var(--line); }
+.g-items li:first-child { border-top: 0; }

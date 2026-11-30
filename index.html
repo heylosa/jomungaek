@@ -48,6 +48,7 @@
     <button type="button" class="tab" data-tab="summary">합계</button>
     <button type="button" class="tab" data-tab="expense">지출</button>
     <button type="button" class="tab" data-tab="check">체크</button>
+    <button type="button" class="tab" data-tab="guide">가이드</button>
     <button type="button" class="tab" data-tab="share">공유</button>
   </nav>
 
@@ -224,6 +225,55 @@
           <input id="check-add" maxlength="20" placeholder="체크 항목 추가 (예: 완장, 식권)">
           <button class="btn" type="submit">추가</button>
         </form>
+      </div>
+    </section>
+
+    <!-- 장례 가이드 -->
+    <section class="pane" id="pane-guide">
+      <div class="card guide-intro">
+        <h3>장례 가이드</h3>
+        <p class="muted small">다음에 또 치르게 되면 위에서부터 순서대로 확인하세요. 체크 표시는 이 기기에만 남습니다. 금액은 지난번(2026년 11월, 익산) 실제 청구 기준입니다.</p>
+      </div>
+
+      <div class="card guide-step">
+        <h3><span class="g-no">1</span>운구 전에 장례식장부터 정하기</h3>
+        <p class="g-warn">가장 신중해야 하는 단계입니다. 고인을 일단 옮긴 뒤 다른 곳으로 가면 운구비와 안치료가 또 듭니다.</p>
+        <ul class="g-list"><li><label class="g-check"><input type="checkbox"><span><b>고인을 모시기(운구) 전에</b> 장례식장을 확정한다</span></label></li><li><label class="g-check"><input type="checkbox"><span><b>사람이 없는 장례식장은 왜 비어 있는지</b> 생각해 본다 (비싼지, 음식이 별로인지, 위치·주차가 불편한지, 평이 나쁜지)</span></label></li><li><label class="g-check"><input type="checkbox"><span>접객실 시간당 임대료 확인 (지난번: 시간당 32,000원)</span></label></li><li><label class="g-check"><input type="checkbox"><span>안치료, 시설관리비 확인 (지난번: 각각 시간당 5,000원)</span></label></li><li><label class="g-check"><input type="checkbox"><span>입관실 사용료, 염습료 확인 (지난번: 입관실 300,000 · 초렴 200,000 · 대렴 300,000)</span></label></li><li><label class="g-check"><input type="checkbox"><span>음식 단가 확인 (지난번 음식만 약 800만원)</span></label></li><li><label class="g-check"><input type="checkbox"><span>제단·상복·운구차 같은 외주를 정해진 업체로만 해야 하는지 확인</span></label></li></ul>
+      </div>
+
+      <div class="card guide-step">
+        <h3><span class="g-no">2</span>회사에서 나오는 물품 먼저 확인하기</h3>
+        <p class="muted small">빈소 물품에 서명하기 전에 알아 두면, 겹치는 물품을 사지 않아도 됩니다.</p>
+        <ul class="g-list"><li><label class="g-check"><input type="checkbox"><span>상주들 회사마다 무엇을 보내 주는지 미리 물어본다</span></label></li><li><label class="g-check"><input type="checkbox"><span><b>부의록·방명록</b>: 회사에서 나오니 장례식장에서 사지 않는다</span></label></li><li><label class="g-check"><input type="checkbox"><span><b>미연향</b>: 회사에서 보통 2개 나온다 (예: LG화학). 모자란 만큼만 산다</span></label></li></ul>
+      </div>
+
+      <div class="card guide-step">
+        <h3><span class="g-no">3</span>빈소 물품 서명 전에 하나씩 확인하기</h3>
+        <p class="muted small">처음 서명하는 물품은 빈소에서 쓰는 물품입니다. 품목과 수량을 다 보고 서명하고, 안 쓸 것과 회사에서 나오는 것은 서명 전에 빼 달라고 하세요.</p>
+        <ul class="g-list g-items"><li><label class="g-check"><input type="checkbox"><span><b class="g-item">완장셋트</b> <span class="g-meta">남자 상주 수만큼 · 개당 10,000원</span><br><span class="g-memo"><b>상복 대여와 따로 청구될 수 있음</b></span></span></label></li><li><label class="g-check"><input type="checkbox"><span><b class="g-item">여 리본세트(머리핀)</b> <span class="g-meta">여자 상주 수만큼 · 개당 10,000원</span><br><span class="g-memo"><b>상복 대여와 따로 청구될 수 있음</b></span></span></label></li><li><label class="g-check"><input type="checkbox"><span><b class="g-item">예식장갑</b> <span class="g-meta">1묶음 · 개당 10,000원</span><br><span class="g-memo">운구할 때 끼는 흰 장갑</span></span></label></li><li><label class="g-check"><input type="checkbox"><span><b class="g-item">양초(대)</b> <span class="g-meta">3개 · 개당 12,000원</span><br><span class="g-memo">빈소 초</span></span></label></li><li><label class="g-check"><input type="checkbox"><span><b class="g-item">미연향</b> <span class="g-meta">모자란 만큼 · 개당 6,000원</span><br><span class="g-memo"><b>회사에서 보통 2개 나옴</b> (예: LG화학)</span></span></label></li><li><label class="g-check"><input type="checkbox"><span><b class="g-item">부의록</b> <span class="g-meta">0 · 개당 20,000원</span><br><span class="g-memo"><b>회사에서 나옴. 안 사도 됨</b></span></span></label></li><li><label class="g-check"><input type="checkbox"><span><b class="g-item">방명록</b> <span class="g-meta">0 · 개당 20,000원</span><br><span class="g-memo"><b>회사에서 나옴. 안 사도 됨</b></span></span></label></li><li><label class="g-check"><input type="checkbox"><span><b class="g-item">위패(명패)</b> <span class="g-meta">1개 · 개당 30,000원</span><br><span class="g-memo">고인 이름을 쓴 나무패</span></span></label></li><li><label class="g-check"><input type="checkbox"><span><b class="g-item">액자리본</b> <span class="g-meta">1개 · 개당 10,000원</span><br><span class="g-memo">영정사진 검은 리본</span></span></label></li><li><label class="g-check"><input type="checkbox"><span><b class="g-item">차량리본(선두차)</b> <span class="g-meta">필요할 때만 · 개당 40,000원</span><br><span class="g-memo">지난번엔 안 씀</span></span></label></li></ul>
+        <p class="muted small">지난번에는 상주·빈소 용품으로 294,000원이 청구됐습니다. 부의록·방명록·향을 회사 것으로 쓰면 약 5만원을 아낍니다.</p>
+      </div>
+
+      <div class="card guide-step">
+        <h3><span class="g-no">4</span>상복 대여: 무엇이 따로 청구되는지, 몇 명인지</h3>
+        <ul class="g-list"><li><label class="g-check"><input type="checkbox"><span>상복 대여비에 <b>완장, 머리핀(리본), 장갑</b>이 들어가는지 아니면 따로 청구되는지 확인한다 (지난번엔 따로 청구됨)</span></label></li><li><label class="g-check"><input type="checkbox"><span><b>몇 명이 빌리는지</b> 남녀를 나눠 정확히 센다 (지난번: 남 8명 × 50,000, 여 7명 × 25,000)</span></label></li><li><label class="g-check"><input type="checkbox"><span>완장·리본 수량이 상복 인원과 같은지 본다</span></label></li><li><label class="g-check"><input type="checkbox"><span>중간에 사람이 늘거나 줄면 바로 수량을 고쳐 달라고 한다</span></label></li></ul>
+      </div>
+
+      <div class="card guide-step">
+        <h3><span class="g-no">5</span>염습·입관 물품 확인하기</h3>
+        <p class="muted small">고인께 쓰는 물품(장의용품)입니다. 지난번에 이상했던 부분입니다.</p>
+        <ul class="g-list"><li><label class="g-check"><input type="checkbox"><span><b>수의와 입관복</b>이 둘 다 청구되면 겹치는 것 아닌지 묻는다 (지난번: 수의 350,000 + 입관복 50,000)</span></label></li><li><label class="g-check"><input type="checkbox"><span><b>염습 소모품</b>이 염습료와 따로 청구되는지, 수량이 맞는지 묻는다 (지난번: 알코올·탈지면·염습지 6개씩, 한지 4권, 직원 장갑·마스크 4개씩, 약 28만원)</span></label></li><li><label class="g-check"><input type="checkbox"><span><b>안치대</b>가 안치료(시간당)와 따로 청구되는지 묻는다 (지난번: 50,000)</span></label></li><li><label class="g-check"><input type="checkbox"><span><b>구강위생용품 세트</b>가 무엇인지 묻는다 (지난번: 65,000)</span></label></li></ul>
+      </div>
+
+      <div class="card guide-step">
+        <h3><span class="g-no">6</span>장례 중: 음식·음료와 외주</h3>
+        <ul class="g-list"><li><label class="g-check"><input type="checkbox"><span>음식·음료·주류 수량을 하루에 한 번씩 확인한다</span></label></li><li><label class="g-check"><input type="checkbox"><span>외주(제단, 헌화, 운구 버스, 떡, 과일, 제사상)는 장례식장과 별도로 업체에 직접 결제한다</span></label></li><li><label class="g-check"><input type="checkbox"><span>배식 도우미 비용은 직접 지급인지 확인한다 (지난번: 2명 × 3일, 600,000)</span></label></li><li><label class="g-check"><input type="checkbox"><span>안 쓰는 외주 항목은 미리 빼 달라고 한다 (지난번: 입관꽃장식 300,000 뺌)</span></label></li></ul>
+      </div>
+
+      <div class="card guide-step">
+        <h3><span class="g-no">7</span>정산할 때</h3>
+        <ul class="g-list"><li><label class="g-check"><input type="checkbox"><span>내역서 합계와 거래명세서 칸별 합계가 같은지 본다</span></label></li><li><label class="g-check"><input type="checkbox"><span>단가 × 수량이 맞는지 본다</span></label></li><li><label class="g-check"><input type="checkbox"><span>안 쓴 품목(수량 '-')이 금액에서 빠졌는지 본다</span></label></li><li><label class="g-check"><input type="checkbox"><span>고친 금액은 영수증·서명란에 적어 받는다</span></label></li></ul>
+        <button class="btn" type="button" id="btn-guide-reset">체크 표시 모두 지우기</button>
       </div>
     </section>
 

@@ -1762,6 +1762,22 @@ function wipeAll() {
   toast([`${n}건을 지웠습니다`, '다른 기기에도 곧 반영됩니다']);
 }
 
+// ---------- 장례 가이드: 체크 표시는 이 기기에만 저장 ----------
+const K_GUIDE = 'jmg1:guide';
+function setupGuide() {
+  const boxes = [...document.querySelectorAll('#pane-guide input[type=checkbox]')];
+  const saved = new Set(LS.get(K_GUIDE, []));
+  boxes.forEach((b, i) => {
+    b.checked = saved.has(i);
+    b.onchange = () => LS.set(K_GUIDE, boxes.map((x, j) => (x.checked ? j : -1)).filter((j) => j >= 0));
+  });
+  $('btn-guide-reset').onclick = () => {
+    if (!confirm('가이드의 체크 표시를 모두 지울까요?')) return;
+    boxes.forEach((b) => { b.checked = false; });
+    LS.del(K_GUIDE);
+  };
+}
+
 // ---------- 탭 ----------
 function showTab(name) {
   for (const t of document.querySelectorAll('.tab')) t.classList.toggle('active', t.dataset.tab === name);
@@ -1859,6 +1875,7 @@ function bind() {
   $('setup-form').addEventListener('submit', setupSides);
   $('btn-retry').onclick = () => location.reload();
   $('nick-skip').onclick = () => { LS.set(K_NICK, '익명'); $('nick-dialog').close(); renderAll(); };
+  setupGuide();
   for (const t of document.querySelectorAll('.tab')) t.onclick = () => { showTab(t.dataset.tab); if (t.dataset.tab === 'list') secretTap(); };
 
   $('entry-form').addEventListener('submit', submitEntry);
