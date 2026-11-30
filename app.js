@@ -1734,6 +1734,34 @@ function exportExpenseCsv() {
   download(`${safeFileName(state.meta?.title)}_지출_${stamp}.csv`, 'text/csv;charset=utf-8', csv);
 }
 
+// ---------- 명부 완전히 지우기 ----------
+// 모든 기록을 '빈 삭제 기록'으로 덮어쓴다. 서버(릴레이)에는 기록마다 최신본 하나만 남으므로
+// 내용이 서버에서도 사라지고, 다른 기기도 다음에 열 때 빈 기록을 받아 비워진다.
+function wipeAll() {
+  const typed = prompt('명부·휴지통·체크·지출을 모든 기기에서 지웁니다. 되돌릴 수 없습니다.\n(먼저 엑셀이나 백업 파일로 저장해 두세요)\n\n지우려면 "전부 삭제"라고 입력하세요.');
+  if (typed == null) return;
+  if (typed.replace(/\s+/g, '') !== '전부삭제') { toast('입력이 달라 지우지 않았습니다'); return; }
+  let n = 0;
+  for (const r of allRecords()) {
+    let next = null;
+    if (r.t === 'g' && (r.name || r.amount || r.relation || r.by || r.side || !r.deleted)) {
+      next = { id: r.id, t: 'g', name: '', amount: 0, side: '', relation: '', memo: '', by: '', env: true, book: false, day: 0, deleted: true, createdAt: r.createdAt };
+    } else if (r.t === 'x' && (r.item || r.amount || r.memo || r.by || !r.deleted)) {
+      next = { id: r.id, t: 'x', item: '', amount: 0, memo: '', by: '', deleted: true, createdAt: r.createdAt };
+    } else if (r.t === 'c' && (r.on || r.by)) {
+      next = { ...r, on: false, by: '' };
+    } else if (r.t === 's' && !r.id.startsWith('sd') && (r.label || !r.deleted)) {
+      next = { ...r, label: '', grp: '', deleted: true };
+    }
+    if (next && commit(next)) n++;
+  }
+  state.search = '';
+  $('search').value = '';
+  state.filterSide = '__all';
+  renderAll();
+  toast([`${n}건을 지웠습니다`, '다른 기기에도 곧 반영됩니다']);
+}
+
 // ---------- 탭 ----------
 function showTab(name) {
   for (const t of document.querySelectorAll('.tab')) t.classList.toggle('active', t.dataset.tab === name);
@@ -1862,6 +1890,7 @@ function bind() {
   $('xe-delete').onclick = deleteExpense;
   $('btn-x-kakao').onclick = copyExpense;
   $('btn-x-csv').onclick = exportExpenseCsv;
+  $('btn-wipe').onclick = wipeAll;
 
   $('nick-form').addEventListener('submit', (e) => {
     e.preventDefault();
