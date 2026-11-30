@@ -24,7 +24,7 @@ const FIXED_SECRET = 'LnzEWwT_YJBfHmGzkJh_LA';
 
 // 오늘 장부의 기본값. 모든 기기가 같은 id·같은 시각으로 넣으므로 동시에 열어도 겹치지 않고,
 // 누가 이름을 고치거나 지우면(더 늦은 시각) 그쪽이 이긴다.
-const DEFAULT_TITLE = '故 이용자 님 부의록';
+const DEFAULT_TITLE = '조문객 부의록';
 // 구분은 세 가지뿐: 봉투 / 봉투/방명록 / 방명록
 const KIND_LABEL = { env: '봉투', both: '봉투/방명록', book: '방명록' };
 function flagsOf(r) {
