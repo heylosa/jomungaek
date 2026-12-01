@@ -428,3 +428,5 @@ input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 1p
 .g-memo { font-size: 14px; }
 .g-items li { padding: 6px 0; border-top: 1px solid var(--line); }
 .g-items li:first-child { border-top: 0; }
+.g-sub { margin: 16px 0 4px; font-size: 15px; display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; word-break: keep-all; }
+.g-total { margin: 12px 0; padding-top: 10px; border-top: 2px solid var(--line); display: flex; justify-content: space-between; gap: 8px; }
