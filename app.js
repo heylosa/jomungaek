@@ -40,25 +40,20 @@ function kindMatch(g, f) {
   return g.kind === f;
 }
 const SIDE_GROUP_ORDER = ['자녀', '며느리', '친손', '기타'];
-const DEFAULT_SIDES = [
-  ['자녀', ['유시연', '유홍연', '유수연', '유선연', '유금희', '유익', '유중연', '유대연']],
-  ['며느리', ['우상화', '진영덕', '김선옥', '이연희', 'ban srey kong']],
-  ['친손', ['유지영', '유도혁', '유지혜', '유형호', '유아름', '유지원', '유성준', '유한비']],
-];
 const SEED_TIME = 1795900000000; // 2026-11-29
+// 2026-12-01 상주(받는 분) 기본 목록을 비웠다. 예전에 심어 둔 기본 이름(sd01~sd21)은
+// 모든 기기가 똑같은 '빈 삭제 기록'으로 덮어 서버에도 이름이 남지 않게 한다.
+const SIDES_CLEARED_AT = 1796083700000;
 
 function seedDefaults() {
-  const recs = [{ id: '_meta', t: 'm', title: DEFAULT_TITLE, updatedAt: SEED_TIME }];
-  let i = 0;
-  for (const [grp, names] of DEFAULT_SIDES) {
-    for (const label of names) {
-      i++;
-      recs.push({ id: 'sd' + String(i).padStart(2, '0'), t: 's', label, grp, deleted: false, createdAt: SEED_TIME + i, updatedAt: SEED_TIME + i });
-    }
-  }
-  for (const raw of recs) {
-    const r = sanitize(raw);
-    if (r && !getRec(r.id)) putRec(r);
+  const meta = sanitize({ id: '_meta', t: 'm', title: DEFAULT_TITLE, updatedAt: SEED_TIME });
+  if (meta && !getRec(meta.id)) putRec(meta);
+  for (let i = 1; i <= 21; i++) {
+    const id = 'sd' + String(i).padStart(2, '0');
+    const cur = getRec(id);
+    if (cur && cur.updatedAt >= SIDES_CLEARED_AT) continue;
+    const r = sanitize({ id, t: 's', label: '', grp: '', deleted: true, createdAt: SEED_TIME + i, updatedAt: SIDES_CLEARED_AT });
+    if (r) putRec(r);
   }
 }
 const K_NICK = 'jmg1:nick';
@@ -334,7 +329,7 @@ function scheduleRender() {
 }
 
 function activeSides() {
-  return [...state.sides.values()].filter((s) => !s.deleted && s.label)
+  return [...state.sides.values()].filter((s) => !s.deleted && s.label && !/^sd\d\d$/.test(s.id))
     .sort((a, b) => a.createdAt - b.createdAt || (a.id < b.id ? -1 : 1));
 }
 function sideLabel(id) {
@@ -1750,7 +1745,7 @@ function wipeAll() {
       next = { id: r.id, t: 'x', item: '', amount: 0, memo: '', by: '', deleted: true, createdAt: r.createdAt };
     } else if (r.t === 'c' && (r.on || r.by)) {
       next = { ...r, on: false, by: '' };
-    } else if (r.t === 's' && !r.id.startsWith('sd') && (r.label || !r.deleted)) {
+    } else if (r.t === 's' && (r.label || !r.deleted)) {
       next = { ...r, label: '', grp: '', deleted: true };
     }
     if (next && commit(next)) n++;
